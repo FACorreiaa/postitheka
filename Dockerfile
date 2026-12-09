@@ -8,7 +8,7 @@ COPY --link web/ ./
 RUN npm run build
 
 # Build stage.
-FROM golang:1.27.3 AS build
+FROM golang:1.27.4 AS build
 WORKDIR /app
 
 # Dependency files first, so the download layer is cached across code changes.
