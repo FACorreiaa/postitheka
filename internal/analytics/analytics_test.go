@@ -41,12 +41,15 @@ func TestAFullQueueDropsRatherThanBlocking(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		<-blocked
 	}))
+	p := newPostHog("key", srv.URL, discardLogger())
 	t.Cleanup(func() {
+		// Unblock first: the worker can only drain and stop once its send returns.
 		close(blocked)
+		if err := p.Close(context.Background()); err != nil {
+			t.Errorf("close: %v", err)
+		}
 		srv.Close()
 	})
-
-	p := newPostHog("key", srv.URL, discardLogger())
 
 	done := make(chan struct{})
 	go func() {
