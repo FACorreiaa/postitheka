@@ -8,9 +8,7 @@ package config
 
 import (
 	"fmt"
-	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -127,52 +125,55 @@ func Load() (Config, error) { return load(true) }
 func LoadForMigrate() (Config, error) { return load(false) }
 
 func load(serving bool) (Config, error) {
+	raw, err := readEnviron()
+	if err != nil {
+		return Config{}, err
+	}
 	c := Config{
-		Env:                env("GO_ENV", "development"),
-		ListenAddr:         env("LISTEN_ADDR", ":8095"),
-		PublicURL:          strings.TrimSuffix(env("PUBLIC_URL", ""), "/"),
-		DatabaseURL:        env("DATABASE_URL", ""),
-		TokenEncryptionKey: env("TOKEN_ENCRYPTION_KEY", ""),
-		S3Endpoint:         env("S3_ENDPOINT", ""),
+		Env:                parseText(raw.Env, "development"),
+		ListenAddr:         parseText(raw.ListenAddr, ":8095"),
+		PublicURL:          strings.TrimSuffix(parseText(raw.PublicURL, ""), "/"),
+		DatabaseURL:        parseText(raw.DatabaseURL, ""),
+		TokenEncryptionKey: parseText(raw.TokenEncryptionKey, ""),
+		S3Endpoint:         parseText(raw.S3Endpoint, ""),
 		// R2 accepts "auto" and nothing else meaningful; MinIO ignores it.
-		S3Region:             env("S3_REGION", "auto"),
-		S3Bucket:             env("S3_BUCKET", ""),
-		S3AccessKey:          env("S3_ACCESS_KEY", ""),
-		S3SecretKey:          env("S3_SECRET_KEY", ""),
-		LinkedInClientID:     env("LINKEDIN_CLIENT_ID", ""),
-		LinkedInClientSecret: env("LINKEDIN_CLIENT_SECRET", ""),
-		ThreadsAppID:         env("THREADS_APP_ID", ""),
-		ThreadsAppSecret:     env("THREADS_APP_SECRET", ""),
-		InstagramAppID:       env("INSTAGRAM_APP_ID", ""),
-		InstagramAppSecret:   env("INSTAGRAM_APP_SECRET", ""),
-		FacebookAppID:        env("FACEBOOK_APP_ID", ""),
-		FacebookAppSecret:    env("FACEBOOK_APP_SECRET", ""),
-		XClientID:            env("X_CLIENT_ID", ""),
-		XClientSecret:        env("X_CLIENT_SECRET", ""),
-		TikTokClientKey:      env("TIKTOK_CLIENT_KEY", ""),
-		TikTokClientSecret:   env("TIKTOK_CLIENT_SECRET", ""),
-		PostHogAPIKey:        env("POSTHOG_API_KEY", ""),
-		PostHogHost:          strings.TrimSuffix(env("POSTHOG_HOST", "https://eu.i.posthog.com"), "/"),
-		Mascot3DModelURL:     env("MASCOT_3D_MODEL_URL", ""),
-		AppleBundleIDs:       envList("APPLE_BUNDLE_IDS"),
-		AppleWebClientID:     env("APPLE_WEB_CLIENT_ID", ""),
-		GoogleIOSClientIDs:   envList("GOOGLE_IOS_CLIENT_IDS"),
-		GoogleWebClientID:    env("GOOGLE_WEB_CLIENT_ID", ""),
-		LogLevel:             env("LOG_LEVEL", "info"),
-		LogFormat:            env("LOG_FORMAT", ""),
+		S3Region:             parseText(raw.S3Region, "auto"),
+		S3Bucket:             parseText(raw.S3Bucket, ""),
+		S3AccessKey:          parseText(raw.S3AccessKey, ""),
+		S3SecretKey:          parseText(raw.S3SecretKey, ""),
+		LinkedInClientID:     parseText(raw.LinkedInClientID, ""),
+		LinkedInClientSecret: parseText(raw.LinkedInClientSecret, ""),
+		ThreadsAppID:         parseText(raw.ThreadsAppID, ""),
+		ThreadsAppSecret:     parseText(raw.ThreadsAppSecret, ""),
+		InstagramAppID:       parseText(raw.InstagramAppID, ""),
+		InstagramAppSecret:   parseText(raw.InstagramAppSecret, ""),
+		FacebookAppID:        parseText(raw.FacebookAppID, ""),
+		FacebookAppSecret:    parseText(raw.FacebookAppSecret, ""),
+		XClientID:            parseText(raw.XClientID, ""),
+		XClientSecret:        parseText(raw.XClientSecret, ""),
+		TikTokClientKey:      parseText(raw.TikTokClientKey, ""),
+		TikTokClientSecret:   parseText(raw.TikTokClientSecret, ""),
+		PostHogAPIKey:        parseText(raw.PostHogAPIKey, ""),
+		PostHogHost:          strings.TrimSuffix(parseText(raw.PostHogHost, "https://eu.i.posthog.com"), "/"),
+		Mascot3DModelURL:     parseText(raw.Mascot3DModelURL, ""),
+		AppleBundleIDs:       parseList(raw.AppleBundleIDs),
+		AppleWebClientID:     parseText(raw.AppleWebClientID, ""),
+		GoogleIOSClientIDs:   parseList(raw.GoogleIOSClientIDs),
+		GoogleWebClientID:    parseText(raw.GoogleWebClientID, ""),
+		LogLevel:             parseText(raw.LogLevel, "info"),
+		LogFormat:            parseText(raw.LogFormat, ""),
 	}
 
-	var err error
-	if c.AutoMigrate, err = envBool("AUTO_MIGRATE", !c.IsProduction()); err != nil {
+	if c.AutoMigrate, err = parseBool("AUTO_MIGRATE", raw.AutoMigrate, !c.IsProduction()); err != nil {
 		return Config{}, err
 	}
-	if c.S3UseSSL, err = envBool("S3_USE_SSL", true); err != nil {
+	if c.S3UseSSL, err = parseBool("S3_USE_SSL", raw.S3UseSSL, true); err != nil {
 		return Config{}, err
 	}
-	if c.PublishWorkers, err = envInt("PUBLISH_WORKERS", 4); err != nil {
+	if c.PublishWorkers, err = parseInt("PUBLISH_WORKERS", raw.PublishWorkers, 4); err != nil {
 		return Config{}, err
 	}
-	if c.ShutdownTimeout, err = envDuration("SHUTDOWN_TIMEOUT", 30*time.Second); err != nil {
+	if c.ShutdownTimeout, err = parseDuration("SHUTDOWN_TIMEOUT", raw.ShutdownTimeout, 30*time.Second); err != nil {
 		return Config{}, err
 	}
 	if c.ShutdownTimeout <= 0 {
@@ -257,58 +258,4 @@ func (c Config) GoogleAudiences() []string {
 		out = append(out, c.GoogleWebClientID)
 	}
 	return out
-}
-
-// envList reads a comma-separated list, dropping blanks.
-func envList(key string) []string {
-	var out []string
-	for _, v := range strings.Split(os.Getenv(key), ",") {
-		if v = strings.TrimSpace(v); v != "" {
-			out = append(out, v)
-		}
-	}
-	return out
-}
-
-func env(key, fallback string) string {
-	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
-		return v
-	}
-	return fallback
-}
-
-func envInt(key string, fallback int) (int, error) {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return fallback, nil
-	}
-	v, err := strconv.Atoi(raw)
-	if err != nil {
-		return 0, fmt.Errorf("config: %s must be an integer, got %q", key, raw)
-	}
-	return v, nil
-}
-
-func envDuration(key string, fallback time.Duration) (time.Duration, error) {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return fallback, nil
-	}
-	v, err := time.ParseDuration(raw)
-	if err != nil {
-		return 0, fmt.Errorf("config: %s must be a duration such as 30s or 2m, got %q", key, raw)
-	}
-	return v, nil
-}
-
-func envBool(key string, fallback bool) (bool, error) {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return fallback, nil
-	}
-	v, err := strconv.ParseBool(raw)
-	if err != nil {
-		return false, fmt.Errorf("config: %s must be a boolean, got %q", key, raw)
-	}
-	return v, nil
 }

@@ -3,6 +3,7 @@ module github.com/FACorreiaa/postitheka
 go 1.27.3
 
 require (
+	github.com/Netflix/go-env v0.1.2
 	github.com/getkin/kin-openapi v0.153.0
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/google/uuid v1.6.0

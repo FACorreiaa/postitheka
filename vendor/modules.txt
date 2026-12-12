@@ -79,6 +79,9 @@ github.com/ClickHouse/clickhouse-go/v2/lib/driver
 github.com/ClickHouse/clickhouse-go/v2/lib/proto
 github.com/ClickHouse/clickhouse-go/v2/lib/timezone
 github.com/ClickHouse/clickhouse-go/v2/resources
+# github.com/Netflix/go-env v0.1.2
+## explicit; go 1.23
+github.com/Netflix/go-env
 # github.com/andybalholm/brotli v1.2.6
 ## explicit; go 1.22
 github.com/andybalholm/brotli
@@ -137,8 +140,6 @@ github.com/go-faster/errors
 ## explicit; go 1.26.0
 github.com/go-openapi/jsonpointer
 github.com/go-openapi/jsonpointer/jsonname
-# github.com/go-openapi/swag/jsonname v0.29.2
-## explicit; go 1.26.0
 # github.com/go-sql-driver/mysql v1.10.1
 ## explicit; go 1.24.0
 github.com/go-sql-driver/mysql
@@ -273,10 +274,6 @@ github.com/oapi-codegen/oapi-codegen/v2/pkg/util
 ## explicit; go 1.24.0
 github.com/oapi-codegen/runtime
 github.com/oapi-codegen/runtime/types
-# github.com/oasdiff/yaml v0.1.3
-## explicit; go 1.25
-# github.com/oasdiff/yaml3 v0.0.16
-## explicit; go 1.25
 # github.com/paulmach/orb v0.13.0
 ## explicit; go 1.18
 github.com/paulmach/orb
