@@ -383,14 +383,18 @@ label {
   white-space: nowrap;
 }
 
-/* The logo takes the first row and the links share the second, at a size where
-   all three fit on one line down to a 320px phone. */
+/* The logo takes the first row and the links share the second. Four links no longer fit
+   on one line at 320px (they ran off the screen), so the last one wraps rather than hide. */
 @media (max-width: 34rem) {
   .bar nav {
     width: 100%;
+    flex-wrap: wrap;
     justify-content: space-between;
     margin-inline: -0.4rem;
     font-size: 0.8rem;
+  }
+  .bar .long {
+    display: none;
   }
 }
 

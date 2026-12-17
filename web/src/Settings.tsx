@@ -21,8 +21,8 @@ interface Props {
   onClose: () => void;
 }
 
-/** Settings (MCP-001): keys for AI assistants, and how to connect Muse. The
- * first settings screen; a dialog like Accounts, since the app has no routes.
+/** Settings (MCP-001), titled "Connect your AI assistant": what an assistant
+ * can do here, keys for it, and how to connect Muse. The first settings screen; a dialog like Accounts, since the app has no routes.
  *
  * Loaded on first open (App.tsx imports it lazily), so it costs the entry
  * nothing: it mounts when opened, opens itself, and is unmounted on close,
@@ -91,13 +91,37 @@ export default function Settings({ onClose }: Props) {
   return (
     <dialog ref={ref} className="accounts settings" aria-labelledby="settings-h" onClose={onClose}>
       <header>
-        <h2 id="settings-h">Settings</h2>
+        <h2 id="settings-h">Connect your AI assistant</h2>
         <form method="dialog">
           <button className="quiet" aria-label="Close">
             Done
           </button>
         </form>
       </header>
+      <p className="settings-lede">Track your posts and draft new ones from Muse or any MCP assistant.</p>
+
+      <section className="connect examples" aria-labelledby="examples-h">
+        <h3 id="examples-h">What can it do?</h3>
+        {/* Each example is one the default key (read and prepare) can answer, with the
+            internal/mcp tool that answers it. Publishing is left out on purpose: it needs a
+            key made to publish, which is off unless chosen. */}
+        <ul>
+          {/* list_posts, get_post */}
+          <li>“Did yesterday’s post go out everywhere?”</li>
+          {/* check_post, against the accounts list_accounts returns; nothing is stored */}
+          <li>“Is this short enough for my X and LinkedIn accounts?”</li>
+          {/* create_draft: stores nothing, returns a composer link */}
+          <li>“Draft a post about Friday’s launch.” It drafts a post you finish in Postitheka.</li>
+        </ul>
+        <p className="help">
+          {/* A static page outside the app (web/public/connect/), like the privacy and terms pages. */}
+          <a href="/connect/" target="_blank" rel="noopener">
+            Full guide
+          </a>
+        </p>
+      </section>
+
+      <h3 className="api-h">Connections and API access</h3>
 
       <section className="connect muse">
         <h3>Connect Muse</h3>
