@@ -1,6 +1,7 @@
 import { useId, useMemo, useRef, useState } from "react";
 import { type Account, api, type Issue, messageOf, type PlatformInfo, type Post, putFile } from "./api";
 import { ALL_BRANDS, type BrandFilter, brandsOf, matchesBrand, resolveFilter } from "./brands";
+import type { DraftLink } from "./draft-link";
 import { readVideoFacts, type VideoFacts } from "./lib/video-facts";
 import { countText, type Draft, platformNames, problems } from "./rules";
 
@@ -37,21 +38,23 @@ interface Attachment {
 }
 
 interface Props {
+  /** A post an AI assistant prepared (MCP-001); the person still presses Publish. */
+  initial?: DraftLink | null;
   accounts: Account[] | null;
   platforms: PlatformInfo[];
   onConnect: () => void;
   onPublished: (post: Post) => void;
 }
 
-export function Composer({ accounts, platforms, onConnect, onPublished }: Props) {
-  const [text, setText] = useState("");
+export function Composer({ initial, accounts, platforms, onConnect, onPublished }: Props) {
+  const [text, setText] = useState(initial?.text ?? "");
   // Posted under the post once it is out (POST-002): hashtags and links.
-  const [comment, setComment] = useState("");
+  const [comment, setComment] = useState(initial?.firstComment ?? "");
   const [files, setFiles] = useState<Attachment[]>([]);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(initial?.accountIds ?? []));
   const [scheduleAt, setScheduleAt] = useState("");
   // What is set for one destination alone, by account id, then option key.
-  const [options, setOptions] = useState<Record<string, Record<string, string>>>({});
+  const [options, setOptions] = useState<Record<string, Record<string, string>>>(initial?.options ?? {});
   const [serverIssues, setServerIssues] = useState<Issue[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -69,7 +72,8 @@ export function Composer({ accounts, platforms, onConnect, onPublished }: Props)
     media: files.map((f) => ({ contentType: f.file.type, size: f.file.size, ...f.video })),
   };
 
-  const [brandChoice, setBrandChoice] = useState<BrandFilter>(readBrand);
+  // A prepared post shows every brand, so none of the accounts it names is hidden.
+  const [brandChoice, setBrandChoice] = useState<BrandFilter>(() => (initial ? ALL_BRANDS : readBrand()));
   const brands = useMemo(() => brandsOf(accounts ?? []), [accounts]);
   const brand = resolveFilter(accounts ?? [], brandChoice);
   const shown = (accounts ?? []).filter((a) => matchesBrand(a, brand));

@@ -177,6 +177,41 @@ export interface paths {
         patch: operations["reschedulePost"];
         trace?: never;
     };
+    "/v1/agent-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Keys this user made for AI assistants (MCP-001), newest first, revoked ones included. The key itself is never returned again; only the start of it, to tell keys apart. */
+        get: operations["listAgentKeys"];
+        put?: never;
+        /** @description Makes a key an AI assistant uses on the MCP endpoint (POST /v1/mcp, outside this spec). The key is in this answer and nowhere else: only its hash is stored. scope is the most the key may do, and publish is only ever what the caller asked for. */
+        post: operations["createAgentKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-keys/{agentKeyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Revokes a key at once: the next request an assistant makes with it is refused. The row stays, marked revoked. Revoking one already revoked answers 404. */
+        delete: operations["revokeAgentKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -389,6 +424,47 @@ export interface components {
             /** @description Why the comment failed, or why it is waiting to be tried again. */
             comment_error?: string;
             comment_url?: string;
+        };
+        /**
+         * @description The most an assistant holding the key may do. read: list accounts, platforms and posts. draft: also check a post against every chosen destination and prepare it for the composer, where the person publishes it. publish: also send a post, with nobody pressing Publish.
+         * @enum {string}
+         */
+        AgentKeyScope: "read" | "draft" | "publish";
+        AgentKey: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * @description The start of the key, to tell keys apart. Not usable on its own.
+             * @example pst_mcp_Ab3dE
+             */
+            display_prefix: string;
+            scope: components["schemas"]["AgentKeyScope"];
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description Absent until an assistant first uses the key.
+             */
+            last_used_at?: string;
+            /**
+             * Format: date-time
+             * @description Absent while the key works.
+             */
+            revoked_at?: string;
+        };
+        CreateAgentKeyRequest: {
+            /**
+             * @description Trimmed; 1 to 60 characters. Says which assistant holds it.
+             * @example Muse
+             */
+            name: string;
+            scope: components["schemas"]["AgentKeyScope"];
+        };
+        CreatedAgentKey: {
+            /** @description The key, shown once. It goes into the assistant's secure credential prompt, never into a chat. */
+            key: string;
+            agent_key: components["schemas"]["AgentKey"];
         };
         Error: {
             message: string;
@@ -853,6 +929,75 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    listAgentKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentKey"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createAgentKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAgentKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description Created. Show the key once. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedAgentKey"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    revokeAgentKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentKeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

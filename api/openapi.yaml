@@ -6,7 +6,9 @@
 #
 # Every operation here requires a bearer token. The generated router has no
 # per-operation security hook, so authentication wraps all of it, and the
-# unauthenticated /healthz probe is served outside the spec (cmd/server).
+# unauthenticated /healthz probe is served outside the spec (cmd/server). So is
+# the MCP endpoint, POST /v1/mcp, which takes an agent key (pst_mcp_) rather
+# than an API token and speaks JSON-RPC (internal/mcp).
 openapi: 3.0.3
 info:
   title: Postitheka API
@@ -410,6 +412,71 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
+  /v1/agent-keys:
+    get:
+      operationId: listAgentKeys
+      description: >
+        Keys this user made for AI assistants (MCP-001), newest first,
+        revoked ones included. The key itself is never returned again; only
+        the start of it, to tell keys apart.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AgentKey"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createAgentKey
+      description: >
+        Makes a key an AI assistant uses on the MCP endpoint (POST /v1/mcp,
+        outside this spec). The key is in this answer and nowhere else: only
+        its hash is stored. scope is the most the key may do, and publish is
+        only ever what the caller asked for.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAgentKeyRequest"
+      responses:
+        "201":
+          description: Created. Show the key once.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedAgentKey"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/agent-keys/{agentKeyId}:
+    delete:
+      operationId: revokeAgentKey
+      description: >
+        Revokes a key at once: the next request an assistant makes with it is
+        refused. The row stays, marked revoked. Revoking one already revoked
+        answers 404.
+      parameters:
+        - name: agentKeyId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Revoked
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
 components:
   securitySchemes:
@@ -867,6 +934,65 @@ components:
           description: Why the comment failed, or why it is waiting to be tried again.
         comment_url:
           type: string
+
+    AgentKeyScope:
+      type: string
+      enum: [read, draft, publish]
+      description: >
+        The most an assistant holding the key may do. read: list accounts,
+        platforms and posts. draft: also check a post against every chosen
+        destination and prepare it for the composer, where the person
+        publishes it. publish: also send a post, with nobody pressing Publish.
+
+    AgentKey:
+      type: object
+      required: [id, name, display_prefix, scope, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        display_prefix:
+          type: string
+          description: The start of the key, to tell keys apart. Not usable on its own.
+          example: pst_mcp_Ab3dE
+        scope:
+          $ref: "#/components/schemas/AgentKeyScope"
+        created_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: string
+          format: date-time
+          description: Absent until an assistant first uses the key.
+        revoked_at:
+          type: string
+          format: date-time
+          description: Absent while the key works.
+
+    CreateAgentKeyRequest:
+      type: object
+      required: [name, scope]
+      properties:
+        name:
+          type: string
+          description: Trimmed; 1 to 60 characters. Says which assistant holds it.
+          example: Muse
+        scope:
+          $ref: "#/components/schemas/AgentKeyScope"
+
+    CreatedAgentKey:
+      type: object
+      required: [key, agent_key]
+      properties:
+        key:
+          type: string
+          description: >
+            The key, shown once. It goes into the assistant's secure
+            credential prompt, never into a chat.
+        agent_key:
+          $ref: "#/components/schemas/AgentKey"
 
     Error:
       type: object

@@ -167,8 +167,8 @@ func TestClientAddress(t *testing.T) {
 		for _, v := range tc.forwarded {
 			req.Header.Add("X-Forwarded-For", v)
 		}
-		if got := clientAddress(req); got != tc.want {
-			t.Errorf("%s: clientAddress = %q, want %q", tc.name, got, tc.want)
+		if got := ClientAddress(req); got != tc.want {
+			t.Errorf("%s: ClientAddress = %q, want %q", tc.name, got, tc.want)
 		}
 	}
 }

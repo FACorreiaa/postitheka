@@ -802,13 +802,17 @@ func TestDeletingAUserRemovesEverything(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	if _, _, err := e.svc.IssueAgentKey(ctx, alice, "Muse", service.ScopeRead); err != nil {
+		t.Fatal(err)
+	}
 
 	if _, err := e.pool.Exec(ctx, "DELETE FROM users WHERE id = $1", alice); err != nil {
 		t.Fatalf("delete user: %v", err)
 	}
 	var left int
 	_ = e.pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM posts) + (SELECT count(*) FROM media)
-		+ (SELECT count(*) FROM accounts) + (SELECT count(*) FROM post_targets)`).Scan(&left)
+		+ (SELECT count(*) FROM accounts) + (SELECT count(*) FROM post_targets)
+		+ (SELECT count(*) FROM agent_keys)`).Scan(&left)
 	if left != 0 {
 		t.Fatalf("%d rows survived their user", left)
 	}

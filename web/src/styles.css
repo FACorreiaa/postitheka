@@ -1102,6 +1102,32 @@ section.connect {
   margin: 0 0 1rem;
 }
 
+/* The message an assistant is sent: wrapped, never scrolled sideways, so the
+   whole of it is readable before it is copied. */
+.setup-message {
+  margin: 0.5rem 0 0;
+  padding: 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+  font-size: var(--s-1);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* On the sign-in page: closed until asked for, under the sign-in form. */
+.signin .assistant {
+  margin-top: 1.5rem;
+  font-size: var(--s-1);
+}
+
+.signin .assistant summary {
+  cursor: pointer;
+  color: var(--gold-bright);
+  font-weight: 600;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hero img {
     animation: none;

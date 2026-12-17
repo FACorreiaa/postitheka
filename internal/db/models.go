@@ -23,6 +23,18 @@ type Account struct {
 	NeedsReconnectAt pgtype.Timestamptz
 }
 
+type AgentKey struct {
+	ID            uuid.UUID
+	UserID        uuid.UUID
+	Name          string
+	DisplayPrefix string
+	KeyHash       []byte
+	Scope         string
+	CreatedAt     time.Time
+	LastUsedAt    pgtype.Timestamptz
+	RevokedAt     pgtype.Timestamptz
+}
+
 type ApiToken struct {
 	ID         uuid.UUID
 	UserID     uuid.UUID

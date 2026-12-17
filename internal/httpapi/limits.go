@@ -61,7 +61,7 @@ func AddressLimit(perMinute int) func(http.Handler) http.Handler {
 	limiter := ratelimit.New(perMinute, time.Minute)
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if ok, wait := limiter.Allow(clientAddress(r)); !ok {
+			if ok, wait := limiter.Allow(ClientAddress(r)); !ok {
 				writeTooManyRequests(w, wait)
 				return
 			}
@@ -70,7 +70,7 @@ func AddressLimit(perMinute int) func(http.Handler) http.Handler {
 	}
 }
 
-// clientAddress is the address to count a request against.
+// ClientAddress is the address to count a request against.
 //
 // Behind the ingress every connection comes from the proxy, which appends the
 // address it saw to X-Forwarded-For. That last entry is the only part of the
@@ -78,7 +78,7 @@ func AddressLimit(perMinute int) func(http.Handler) http.Handler {
 // first entry, or by a header such as X-Real-IP, would let a caller pick a
 // fresh address for every request and never be limited. With no header (local
 // development, a test) it is the connection's own address.
-func clientAddress(r *http.Request) string {
+func ClientAddress(r *http.Request) string {
 	if forwarded := r.Header.Values("X-Forwarded-For"); len(forwarded) > 0 {
 		parts := strings.Split(forwarded[len(forwarded)-1], ",")
 		if last := strings.TrimSpace(parts[len(parts)-1]); last != "" {

@@ -41,7 +41,8 @@ target with no account and no job, which the phone completes with what happened.
 `cmd/server` runs three things in one process:
 
 - the HTTP server (chi): `/healthz` outside the spec, `/v1/*` from the spec behind bearer auth,
-  an unknown `/v1/*` path as a JSON 404, and everything else served by the embedded web app;
+  `POST /v1/mcp` for AI assistants (MCP-001, its own key check), an unknown `/v1/*` path as a
+  JSON 404, and everything else served by the embedded web app;
 - the River client, working the `default` queue with `PUBLISH_WORKERS` concurrent jobs, plus an
   hourly sweep of unattached uploads and a ten-minute expiry of unreported handoffs (both also
   run at start);
@@ -58,6 +59,7 @@ a job cut off mid-request leaves its target `publishing`, and the next attempt f
 | Package | Owns | Must not |
 | --- | --- | --- |
 | `httpapi` | Wire types (generated), auth middleware, mapping errors to status codes | Hold rules or SQL |
+| `mcp` | The MCP endpoint: agent-key auth, origin guard, its limits, one tool set per scope, each tool a call into `service` | Hold rules or SQL, or accept an API token |
 | `service` | Accounts, uploads, post creation and validation, tokens | Know any platform's API |
 | `publisher` | The `Publisher` interface, `Rules`, `Validate`, error classes, `Registry` | Import a platform package |
 | `publisher/<platform>` | One platform: rules, connect, publish, error mapping | Touch the database |
@@ -72,6 +74,7 @@ a job cut off mid-request leaves its target `publishing`, and the next attempt f
 
 ```text
 users ─┬─< api_tokens       token_hash (sha256), last_used_at   (users.apple_sub, google_sub: unique)
+       ├─< agent_keys       key_hash (sha256), display_prefix, scope (read|draft|publish), last_used_at, revoked_at
        ├─< accounts         platform, display_name, credentials (sealed, AAD = id), remote_id, brand, needs_reconnect_at
        ├─< oauth_states     state_hash (sha256), platform, verifier (sealed, AAD = hash), client
        ├─< media            object_key, content_type, size_bytes, verified_at
@@ -351,12 +354,20 @@ another id at the same provider is refused. The answer is a fresh API token name
 provider its route answers 503 and the clients hide its button.
 
 The operator still mints tokens with `server user create`; the token field stays on both sign-in
-screens for that. A .p8 key comes in only with in-app account deletion, to revoke Apple's token.
+screens for that.
+
+**Agent keys (MCP-001)** are a second, smaller credential, for AI assistants on `POST /v1/mcp`:
+`pst_mcp_` + 32 random bytes, base64url, stored as a SHA-256 with its first 14 characters for the
+person to tell keys apart. A person makes, lists and revokes them with their API token
+(`/v1/agent-keys`). Each door refuses the other's prefix before any lookup, so an agent key never
+opens the API and an API token never opens the MCP endpoint. A key's `scope` is the most it may
+do and is chosen when it is made; `publish` is never a default. Revoking sets `revoked_at`, and
+the lookup (`UseAgentKey`, which also records `last_used_at`) matches only keys without one. A .p8 key comes in only with in-app account deletion, to revoke Apple's token.
 
 ## API
 
 All routes need `Authorization: Bearer`. The spec is `api/openapi.yaml`. Outside it:
-`GET /healthz`, `GET /oauth/{platform}/callback` and `GET /client-config`. The last is what the
+`GET /healthz`, `GET /oauth/{platform}/callback`, `GET /client-config` and `POST /v1/mcp` (below). The last is what the
 web app needs before anyone signs in (`{mascot3dModelUrl, appleWebClientId, googleWebClientId}`,
 each null when unset); it is outside the
 spec because auth wraps every spec route, and it holds nothing secret.
@@ -376,10 +387,36 @@ spec because auth wraps every spec route, and it holds nothing secret.
 | `PATCH /v1/posts/{id}` | Moves an unsent post: `{scheduled_at}`, a past time meaning now. 409 unless every target is still `pending`. The targets are replaced (new ids) and queued for the new time; the jobs for the old ones find nothing to send and stop |
 | `DELETE /v1/posts/{id}` | Cancels an unsent post and removes it; 409 unless every target is still `pending`. Its queued jobs stop when they find no target, and the sweep removes its uploads. Nothing is deleted from a platform |
 | `POST /v1/targets/{id}/handoff` | The phone reports an assisted target: `{sent}`; 409 unless it is still `handing_off` |
+| `GET /v1/agent-keys` | The user's keys for AI assistants, revoked ones included; never the key itself |
+| `POST /v1/agent-keys` | Make one: `{name, scope}` → `{key, agent_key}`; the key is shown once |
+| `DELETE /v1/agent-keys/{id}` | Revoke at once; 404 if not the user's or already revoked |
 | `POST /v1/targets/{id}/retry` | Sends a failed target again: back to `pending` and a new job in one transaction. 409 unless it is `failed` with its account still connected (an assisted target is sent again from the phone). The client warns first when `interrupted` says the post may be live |
 
 Errors are `{message}`; validation errors are `{message, issues: [{account_id?, platform?,
 field, message}]}`.
+
+### MCP endpoint (MCP-001)
+
+`POST /v1/mcp` is a remote MCP server: streamable HTTP, stateless (no session id; GET and
+DELETE answer 405), JSON responses, built on `github.com/modelcontextprotocol/go-sdk`. The bearer
+is an agent key; a refused one answers 401 with `WWW-Authenticate: Bearer realm="postitheka"`. A
+request with an `Origin` header passes only from `PUBLIC_URL`; assistants call from their own
+servers and send none. Same 1 MiB body cap and 30-second timeout as the API.
+
+There is one MCP server per scope, built at start, and a request gets its key's: `tools/list`
+shows only what the key may call, and each tool checks the scope again.
+
+| Scope | Tools | Calls |
+| --- | --- | --- |
+| read | `list_accounts`, `list_platforms`, `list_posts`, `get_post` | `ListAccounts`, `Platforms` + `Rules`, `ListPosts`, `GetPost` |
+| draft | + `check_post`, `create_draft` | `CheckPost` (the door's validation, nothing stored); create_draft also returns a composer link |
+| publish | + `publish_post` | `CreatePost` with the idempotency key the tool requires |
+
+`create_draft` stores and sends nothing: it checks the post and returns
+`PUBLIC_URL/#draft=<base64url JSON>`, which the web composer reads once
+(`web/src/draft-link.ts`), fills in and drops from the address bar. The fragment never reaches a
+server. Files are not carried; there is no upload tool, and a post can use only files already
+uploaded. Assisted destinations are not offered: a handoff happens on the phone.
 
 ## Clients
 
@@ -488,6 +525,10 @@ The image is multi-stage: Node builds `web/dist`, Go builds a static binary, Alp
   right for one replica; a second would double every allowance. The numbers are judgement, not
   measurement.
 - API request bodies are capped at 1 MiB and handlers at 30 seconds (`cmd/server`).
+- The MCP endpoint has its own buckets (`mcp.DefaultLimits`): 30 refused keys per address, 120
+  requests per key and 30 `publish_post` calls per user, each per minute. An assistant and the
+  person's own clients therefore each have the post allowance. A key handed to an assistant can
+  do no more than its scope, and nothing a key can do touches accounts, uploads or other keys.
 - Analytics (`POSTHOG_API_KEY`, empty means off) records four events, keyed by user id:
   `signed_up` (a user row created), `account_connected` (platform), `target_published`
   (platform, attempt) and `target_failed` (platform, a coarse reason such as `rejected` or

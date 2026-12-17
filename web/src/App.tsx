@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Accounts, type ConnectOutcome } from "./Accounts";
 import { type Account, api, messageOf, type PlatformInfo, type Post, readToken, setUnauthorizedHandler, writeToken } from "./api";
 import lockup from "./assets/lockup-horizontal-on-dark.svg";
 import { Mascot3D } from "./components/Mascot3D";
 import { Composer } from "./Composer";
+import { type DraftLink, parseDraftLink } from "./draft-link";
 import { DISCORD_URL } from "./links";
+import { mcpUrl, museMessage } from "./mcp-setup";
 import { ProviderSignIn } from "./ProviderSignIn";
 import { platformNames } from "./rules";
 import { Sent } from "./Sent";
+
+// Its own chunk, fetched when Settings is first opened: the entry has a size budget.
+const Settings = lazy(() => import("./Settings"));
 
 // Sources live in brand/; these are copies.
 function Logo() {
@@ -83,6 +88,7 @@ function SignIn({ onSignIn }: { onSignIn: (token: string) => void }) {
             Sign in
           </button>
         </form>
+        <ConnectAssistant />
         {/* Plain links: the pages are static HTML outside the app (PRV-001). */}
         <p className="legal">
           <a href="/privacy/">Privacy</a>
@@ -102,7 +108,14 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [loadError, setLoadError] = useState("");
   const accountsDialog = useRef<HTMLDialogElement>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [outcome] = useState(readConnectOutcome);
+  // A post an AI assistant prepared (MCP-001), read once from the link it gave.
+  const [draft] = useState<DraftLink | null>(() => parseDraftLink(window.location.hash));
+
+  useEffect(() => {
+    if (draft) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  }, [draft]);
 
   // Back from a platform's consent page: show how it went, then drop the
   // query so a reload does not show it again.
@@ -154,6 +167,9 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
           <button className="quiet" onClick={() => accountsDialog.current?.showModal()}>
             Accounts{accounts && accounts.length > 0 ? ` (${accounts.length})` : ""}
           </button>
+          <button className="quiet" onClick={() => setSettingsOpen(true)}>
+            Settings
+          </button>
           <a className="quiet" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">
             Join us on Discord
           </a>
@@ -169,8 +185,15 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
         </p>
       )}
 
+      {draft && (
+        <p className="notice banner" role="status">
+          Your assistant prepared this post. Check it, attach any photos or video, then press Publish.
+        </p>
+      )}
+
       <main className="desk">
         <Composer
+          initial={draft}
           accounts={accounts}
           platforms={platforms}
           onConnect={() => accountsDialog.current?.showModal()}
@@ -191,6 +214,11 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
         outcome={outcome}
         onChanged={loadAccounts}
       />
+      {settingsOpen && (
+        <Suspense fallback={null}>
+          <Settings onClose={() => setSettingsOpen(false)} />
+        </Suspense>
+      )}
     </>
   );
 }
@@ -211,4 +239,21 @@ function readConnectOutcome(): ConnectOutcome | null {
   const failure = q.get("connect_error");
   if (failure) return { ok: false, text: connectFailures[failure] ?? connectFailed };
   return null;
+}
+
+/** The public side of MCP-001, on the page people land on: the message and the generic client
+ * block. No tool counts and no partners. */
+function ConnectAssistant() {
+  const url = mcpUrl(window.location.origin);
+  return (
+    <details className="assistant">
+      <summary>Use Postitheka from your AI assistant</summary>
+      <p className="help">Works with Muse and any MCP client. Sign in, create a key in Settings, then send Muse this:</p>
+      <pre className="setup-message">{museMessage(url)}</pre>
+      <p className="help">
+        Other clients: <code>{url}</code> with <code>Authorization: Bearer &lt;key&gt;</code>. Enter the key only in your
+        assistant’s secure credential prompt.
+      </p>
+    </details>
+  );
 }

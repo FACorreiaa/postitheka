@@ -76,6 +76,7 @@ postitheka/
     database/               # pool, migrations (goose + River), testdb for tests
     db/                     # sqlc output; edit queries.sql, never the .go files
     httpapi/                # api.gen.go (generated) + server.go (wire <-> service)
+    mcp/                    # POST /v1/mcp for AI assistants: agent keys, tools by scope (MCP-001)
     jobs/                   # River workers: publish one target, sweep uploads, expire handoffs
     media/                  # object storage, presigned URLs, filenames
     publisher/              # Publisher interface, Rules, Validate, error classes
@@ -159,6 +160,7 @@ task build                          # web build, then one binary with the web ap
 | **Option** | A line of text set for one target, listed by the platform's `Rules`: a Discord forum post's title. |
 | **Media** | An uploaded file. Reserved first, uploaded by the client, verified against storage on first use. |
 | **Direct publish** | The server posts through the platform's API. |
+| **Agent key** | A `pst_mcp_` key a person gives an AI assistant for the MCP endpoint. Its scope (read, draft, publish) is the most it may do; it never opens the API. |
 | **Assisted publish** | The iOS app hands the post to the platform's app; the user sends it. WhatsApp and Reddit (`publisher.IsAssisted`). Several chosen at once are handed over one share sheet after another. |
 
 In the UI, destinations are **stamps** and a published target gets a **postmark**. Keep the
