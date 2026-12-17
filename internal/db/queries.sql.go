@@ -191,6 +191,45 @@ func (q *Queries) CreateAccount(ctx context.Context, arg CreateAccountParams) (C
 	return i, err
 }
 
+const createAgentKey = `-- name: CreateAgentKey :one
+
+INSERT INTO agent_keys (user_id, name, display_prefix, key_hash, scope)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING id, user_id, name, display_prefix, key_hash, scope, created_at, last_used_at, revoked_at
+`
+
+type CreateAgentKeyParams struct {
+	UserID        uuid.UUID
+	Name          string
+	DisplayPrefix string
+	KeyHash       []byte
+	Scope         string
+}
+
+// MCP-001: keys for AI assistants on /v1/mcp.
+func (q *Queries) CreateAgentKey(ctx context.Context, arg CreateAgentKeyParams) (AgentKey, error) {
+	row := q.db.QueryRow(ctx, createAgentKey,
+		arg.UserID,
+		arg.Name,
+		arg.DisplayPrefix,
+		arg.KeyHash,
+		arg.Scope,
+	)
+	var i AgentKey
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.DisplayPrefix,
+		&i.KeyHash,
+		&i.Scope,
+		&i.CreatedAt,
+		&i.LastUsedAt,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
 const createAppleUser = `-- name: CreateAppleUser :one
 INSERT INTO users (email, apple_sub) VALUES ($1, $2)
 RETURNING id, email, created_at, apple_sub, google_sub
@@ -628,6 +667,32 @@ func (q *Queries) GetAccountsByIDs(ctx context.Context, arg GetAccountsByIDsPara
 	return items, nil
 }
 
+const getAgentKey = `-- name: GetAgentKey :one
+SELECT id, user_id, name, display_prefix, key_hash, scope, created_at, last_used_at, revoked_at FROM agent_keys WHERE id = $1 AND user_id = $2
+`
+
+type GetAgentKeyParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) GetAgentKey(ctx context.Context, arg GetAgentKeyParams) (AgentKey, error) {
+	row := q.db.QueryRow(ctx, getAgentKey, arg.ID, arg.UserID)
+	var i AgentKey
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.DisplayPrefix,
+		&i.KeyHash,
+		&i.Scope,
+		&i.CreatedAt,
+		&i.LastUsedAt,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
 const getMediaByIDs = `-- name: GetMediaByIDs :many
 SELECT id, user_id, object_key, content_type, size_bytes, verified_at, created_at, duration_ms, width, height FROM media
 WHERE user_id = $1 AND id = ANY($2::uuid[])
@@ -928,6 +993,44 @@ func (q *Queries) ListAccounts(ctx context.Context, userID uuid.UUID) ([]ListAcc
 			&i.CreatedAt,
 			&i.Brand,
 			&i.NeedsReconnectAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAgentKeys = `-- name: ListAgentKeys :many
+SELECT id, user_id, name, display_prefix, key_hash, scope, created_at, last_used_at, revoked_at FROM agent_keys
+WHERE user_id = $1
+ORDER BY created_at DESC
+`
+
+// Revoked keys are listed too, so a person can see what they turned off and
+// when; they stay unusable.
+func (q *Queries) ListAgentKeys(ctx context.Context, userID uuid.UUID) ([]AgentKey, error) {
+	rows, err := q.db.Query(ctx, listAgentKeys, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AgentKey{}
+	for rows.Next() {
+		var i AgentKey
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Name,
+			&i.DisplayPrefix,
+			&i.KeyHash,
+			&i.Scope,
+			&i.CreatedAt,
+			&i.LastUsedAt,
+			&i.RevokedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1455,6 +1558,24 @@ func (q *Queries) RetryTarget(ctx context.Context, arg RetryTargetParams) (PostT
 	return i, err
 }
 
+const revokeAgentKey = `-- name: RevokeAgentKey :execrows
+UPDATE agent_keys SET revoked_at = now()
+WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL
+`
+
+type RevokeAgentKeyParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) RevokeAgentKey(ctx context.Context, arg RevokeAgentKeyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeAgentKey, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setAccountBrand = `-- name: SetAccountBrand :one
 UPDATE accounts SET brand = $3
 WHERE id = $1 AND user_id = $2
@@ -1560,4 +1681,25 @@ func (q *Queries) UseAPIToken(ctx context.Context, tokenHash []byte) (uuid.UUID,
 	var user_id uuid.UUID
 	err := row.Scan(&user_id)
 	return user_id, err
+}
+
+const useAgentKey = `-- name: UseAgentKey :one
+UPDATE agent_keys SET last_used_at = now()
+WHERE key_hash = $1 AND revoked_at IS NULL
+RETURNING id, user_id, scope
+`
+
+type UseAgentKeyRow struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+	Scope  string
+}
+
+// Resolves a key and records its use in one statement, as UseAPIToken does. A
+// revoked key matches nothing.
+func (q *Queries) UseAgentKey(ctx context.Context, keyHash []byte) (UseAgentKeyRow, error) {
+	row := q.db.QueryRow(ctx, useAgentKey, keyHash)
+	var i UseAgentKeyRow
+	err := row.Scan(&i.ID, &i.UserID, &i.Scope)
+	return i, err
 }

@@ -308,3 +308,31 @@ FROM posts p
 WHERE t.id = sqlc.arg(id) AND p.id = t.post_id AND p.user_id = sqlc.arg(user_id)
   AND t.status = 'failed' AND t.account_id IS NOT NULL
 RETURNING t.*;
+
+-- MCP-001: keys for AI assistants on /v1/mcp.
+
+-- name: CreateAgentKey :one
+INSERT INTO agent_keys (user_id, name, display_prefix, key_hash, scope)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING *;
+
+-- Revoked keys are listed too, so a person can see what they turned off and
+-- when; they stay unusable.
+-- name: ListAgentKeys :many
+SELECT * FROM agent_keys
+WHERE user_id = $1
+ORDER BY created_at DESC;
+
+-- name: RevokeAgentKey :execrows
+UPDATE agent_keys SET revoked_at = now()
+WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL;
+
+-- name: GetAgentKey :one
+SELECT * FROM agent_keys WHERE id = $1 AND user_id = $2;
+
+-- Resolves a key and records its use in one statement, as UseAPIToken does. A
+-- revoked key matches nothing.
+-- name: UseAgentKey :one
+UPDATE agent_keys SET last_used_at = now()
+WHERE key_hash = $1 AND revoked_at IS NULL
+RETURNING id, user_id, scope;

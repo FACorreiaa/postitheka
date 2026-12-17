@@ -61,7 +61,7 @@ type userKey struct{}
 // in a loop with a revoked one, is told to stop rather than told "no" again.
 func (s *Server) authenticate(next http.Handler) http.Handler {
 	refuse := func(w http.ResponseWriter, r *http.Request, msg string) {
-		if ok, wait := s.limits.failed.Allow(clientAddress(r)); !ok {
+		if ok, wait := s.limits.failed.Allow(ClientAddress(r)); !ok {
 			writeTooManyRequests(w, wait)
 			return
 		}

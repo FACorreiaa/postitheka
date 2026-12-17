@@ -33,6 +33,7 @@ import (
 	"github.com/FACorreiaa/postitheka/internal/httpapi"
 	"github.com/FACorreiaa/postitheka/internal/idtoken"
 	"github.com/FACorreiaa/postitheka/internal/jobs"
+	"github.com/FACorreiaa/postitheka/internal/mcp"
 	"github.com/FACorreiaa/postitheka/internal/media"
 	"github.com/FACorreiaa/postitheka/internal/publisher"
 	"github.com/FACorreiaa/postitheka/internal/publisher/discord"
@@ -288,6 +289,19 @@ func routes(cfg config.Config, pool *pgxpool.Pool, svc *service.Service) http.Ha
 		// Discord webhook asks Discord first).
 		api.Use(middleware.RequestSize(maxRequestBytes), middleware.Timeout(requestTimeout))
 		httpapi.Mount(api, svc, slog.Default(), limits)
+	})
+
+	// The MCP endpoint (MCP-001): outside the spec, since it speaks JSON-RPC and
+	// takes an agent key (pst_mcp_), never an API token. Same body cap and
+	// timeout as the API; its own key check, origin guard and limits.
+	r.Group(func(agents chi.Router) {
+		agents.Use(middleware.RequestSize(maxRequestBytes), middleware.Timeout(requestTimeout))
+		agents.Handle(mcp.Path, mcp.Handler(mcp.Deps{
+			Service:   svc,
+			Log:       slog.Default(),
+			PublicURL: cfg.PublicURL,
+			Limits:    mcp.DefaultLimits,
+		}))
 	})
 
 	// An unknown API path is a JSON 404, not the web app's HTML: a client

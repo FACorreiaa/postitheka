@@ -89,78 +89,11 @@ func (s *Service) CreatePost(ctx context.Context, userID uuid.UUID, in CreatePos
 		}
 	}
 
-	var issues []Issue
-	addIssue := func(i Issue) { issues = append(issues, i) }
-
-	accountIDs := dedupe(in.AccountIDs)
-	assisted := dedupeStrings(in.Assisted)
-	if len(accountIDs) == 0 && len(assisted) == 0 {
-		return PostView{}, &ValidationError{Issues: []Issue{{Field: "account_ids", Message: "choose at least one account"}}}
-	}
-	for _, p := range assisted {
-		if !publisher.IsAssisted(publisher.Platform(p)) {
-			addIssue(Issue{Platform: p, Field: "assisted", Message: p + " is not an assisted platform"})
-		}
-	}
-	// A handoff happens on the device when Publish is pressed; there is no
-	// one to hand a scheduled post over at its time.
-	if len(assisted) > 0 && in.ScheduledAt != nil && in.ScheduledAt.After(s.now()) {
-		addIssue(Issue{Field: "assisted", Message: "a post handed to another app cannot be scheduled"})
-	}
-	if len(in.MediaIDs) != len(dedupe(in.MediaIDs)) {
-		addIssue(Issue{Field: "media_ids", Message: "the same file is attached twice"})
-	}
-
-	// No rules are checked for assisted platforms: the server never sends to
-	// them, and their own apps enforce their limits.
-	accounts, err := s.q.GetAccountsByIDs(ctx, db.GetAccountsByIDsParams{UserID: userID, Ids: accountIDs})
+	checked, err := s.validatePost(ctx, userID, in)
 	if err != nil {
 		return PostView{}, err
 	}
-	if len(accounts) != len(accountIDs) {
-		addIssue(Issue{Field: "account_ids", Message: "one or more accounts do not exist"})
-	}
-
-	pubMedia, mediaIssues, err := s.resolveMedia(ctx, userID, in.MediaIDs)
-	if err != nil {
-		return PostView{}, err
-	}
-	issues = append(issues, mediaIssues...)
-
-	comment := strings.TrimSpace(in.FirstComment)
-
-	options := cleanOptions(in.Options)
-	for id := range options {
-		if !slices.Contains(accountIDs, id) {
-			addIssue(Issue{AccountID: &id, Field: "options", Message: "options were sent for an account the post does not go to"})
-		}
-	}
-
-	for _, a := range accounts {
-		accountID := a.ID
-		post := publisher.Post{Text: in.Text, Media: pubMedia, Options: options[a.ID], Comment: comment}
-		if a.NeedsReconnectAt.Valid {
-			addIssue(Issue{AccountID: &accountID, Platform: a.Platform, Field: "account_ids", Message: a.DisplayName + " needs reconnecting before it can be posted to"})
-			continue
-		}
-		pub, ok := s.registry.Get(publisher.Platform(a.Platform))
-		if !ok {
-			addIssue(Issue{AccountID: &accountID, Platform: a.Platform, Field: "account_ids", Message: a.Platform + " is not available"})
-			continue
-		}
-		// Media issues are already reported once above; validating a post
-		// whose media could not be resolved would only add noise.
-		if len(mediaIssues) > 0 {
-			continue
-		}
-		for _, vi := range publisher.Validate(pub.Rules(), post) {
-			addIssue(Issue{AccountID: &accountID, Platform: a.Platform, Field: vi.Field, Message: vi.Message})
-		}
-	}
-
-	if len(issues) > 0 {
-		return PostView{}, &ValidationError{Issues: issues}
-	}
+	accounts, options, comment, assisted := checked.accounts, checked.options, checked.comment, checked.assisted
 
 	scheduledAt := s.now()
 	if in.ScheduledAt != nil && in.ScheduledAt.After(scheduledAt) {
@@ -235,6 +168,103 @@ func (s *Service) CreatePost(ctx context.Context, userID uuid.UUID, in CreatePos
 		return PostView{}, fmt.Errorf("commit post: %w", err)
 	}
 	return view, nil
+}
+
+// checkedPost is what validatePost found, for CreatePost to store.
+type checkedPost struct {
+	accounts []db.GetAccountsByIDsRow
+	options  map[uuid.UUID]map[string]string
+	comment  string
+	assisted []string
+}
+
+// CheckPost answers whether CreatePost would accept in, without storing or
+// sending anything: nil, or a *ValidationError with every issue. It is the
+// same check, so an AI assistant can try a post before a person publishes it
+// (MCP-001). Verifying an upload against storage is the one thing it records,
+// as CreatePost would.
+func (s *Service) CheckPost(ctx context.Context, userID uuid.UUID, in CreatePostInput) error {
+	_, err := s.validatePost(ctx, userID, in)
+	return err
+}
+
+// validatePost is the all-or-nothing check at the door: every chosen
+// destination's rules, the media in storage, the options. Any issue fails the
+// whole post with all of them listed.
+func (s *Service) validatePost(ctx context.Context, userID uuid.UUID, in CreatePostInput) (checkedPost, error) {
+	var issues []Issue
+	addIssue := func(i Issue) { issues = append(issues, i) }
+
+	accountIDs := dedupe(in.AccountIDs)
+	assisted := dedupeStrings(in.Assisted)
+	if len(accountIDs) == 0 && len(assisted) == 0 {
+		return checkedPost{}, &ValidationError{Issues: []Issue{{Field: "account_ids", Message: "choose at least one account"}}}
+	}
+	for _, p := range assisted {
+		if !publisher.IsAssisted(publisher.Platform(p)) {
+			addIssue(Issue{Platform: p, Field: "assisted", Message: p + " is not an assisted platform"})
+		}
+	}
+	// A handoff happens on the device when Publish is pressed; there is no
+	// one to hand a scheduled post over at its time.
+	if len(assisted) > 0 && in.ScheduledAt != nil && in.ScheduledAt.After(s.now()) {
+		addIssue(Issue{Field: "assisted", Message: "a post handed to another app cannot be scheduled"})
+	}
+	if len(in.MediaIDs) != len(dedupe(in.MediaIDs)) {
+		addIssue(Issue{Field: "media_ids", Message: "the same file is attached twice"})
+	}
+
+	// No rules are checked for assisted platforms: the server never sends to
+	// them, and their own apps enforce their limits.
+	accounts, err := s.q.GetAccountsByIDs(ctx, db.GetAccountsByIDsParams{UserID: userID, Ids: accountIDs})
+	if err != nil {
+		return checkedPost{}, err
+	}
+	if len(accounts) != len(accountIDs) {
+		addIssue(Issue{Field: "account_ids", Message: "one or more accounts do not exist"})
+	}
+
+	pubMedia, mediaIssues, err := s.resolveMedia(ctx, userID, in.MediaIDs)
+	if err != nil {
+		return checkedPost{}, err
+	}
+	issues = append(issues, mediaIssues...)
+
+	comment := strings.TrimSpace(in.FirstComment)
+
+	options := cleanOptions(in.Options)
+	for id := range options {
+		if !slices.Contains(accountIDs, id) {
+			addIssue(Issue{AccountID: &id, Field: "options", Message: "options were sent for an account the post does not go to"})
+		}
+	}
+
+	for _, a := range accounts {
+		accountID := a.ID
+		post := publisher.Post{Text: in.Text, Media: pubMedia, Options: options[a.ID], Comment: comment}
+		if a.NeedsReconnectAt.Valid {
+			addIssue(Issue{AccountID: &accountID, Platform: a.Platform, Field: "account_ids", Message: a.DisplayName + " needs reconnecting before it can be posted to"})
+			continue
+		}
+		pub, ok := s.registry.Get(publisher.Platform(a.Platform))
+		if !ok {
+			addIssue(Issue{AccountID: &accountID, Platform: a.Platform, Field: "account_ids", Message: a.Platform + " is not available"})
+			continue
+		}
+		// Media issues are already reported once above; validating a post
+		// whose media could not be resolved would only add noise.
+		if len(mediaIssues) > 0 {
+			continue
+		}
+		for _, vi := range publisher.Validate(pub.Rules(), post) {
+			addIssue(Issue{AccountID: &accountID, Platform: a.Platform, Field: vi.Field, Message: vi.Message})
+		}
+	}
+
+	if len(issues) > 0 {
+		return checkedPost{}, &ValidationError{Issues: issues}
+	}
+	return checkedPost{accounts: accounts, options: options, comment: comment, assisted: assisted}, nil
 }
 
 // replay returns the post created earlier with this key, if there is one. A key
