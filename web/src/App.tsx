@@ -241,22 +241,18 @@ function readConnectOutcome(): ConnectOutcome | null {
   return null;
 }
 
-/** The public side of MCP-001: how to use Postitheka from an AI assistant, on the page people
- * land on. No tool counts and no partners: the message, the generic client block, and where
- * the key comes from. */
+/** The public side of MCP-001, on the page people land on: the message and the generic client
+ * block. No tool counts and no partners. */
 function ConnectAssistant() {
   const url = mcpUrl(window.location.origin);
   return (
     <details className="assistant">
       <summary>Use Postitheka from your AI assistant</summary>
-      <p className="help">
-        Works with Muse and any MCP client. After you sign in, create a key in Settings, then send Muse this:
-      </p>
+      <p className="help">Works with Muse and any MCP client. Sign in, create a key in Settings, then send Muse this:</p>
       <pre className="setup-message">{museMessage(url)}</pre>
       <p className="help">
-        Any other MCP client: streamable HTTP at <code>{url}</code> with the header{" "}
-        <code>Authorization: Bearer &lt;key&gt;</code>. Paste your key only into your assistant’s secure credential
-        prompt, never into a chat. A key reads by default; publishing is something you turn on for it.
+        Other clients: <code>{url}</code> with <code>Authorization: Bearer &lt;key&gt;</code>. Enter the key only in your
+        assistant’s secure credential prompt.
       </p>
     </details>
   );

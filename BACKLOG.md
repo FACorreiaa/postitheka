@@ -759,6 +759,12 @@ access (Xcode signed in, or an API key). External testers also need a privacy po
 **Done when:** a build uploaded by `task ios:testflight` installs from TestFlight on the owner's
 phone and talks to production.
 
+---
+
+# AI assistants
+
+Owner's call, 2026-12-17. Not on any phase's gate.
+
 ### MCP-001 · MCP server for AI assistants · M
 Owner, 2026-12-17. A remote MCP server (streamable HTTP, stateless) at `POST /v1/mcp`, so an
 assistant can use Postitheka with a key the person made for it.

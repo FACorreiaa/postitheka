@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, messageOf } from "./api";
 import { mcpUrl, museMessage } from "./mcp-setup";
 import type { components } from "./schema";
+import "./Settings.css";
 
 type AgentKey = components["schemas"]["AgentKey"];
 
@@ -116,6 +117,7 @@ export default function Settings({ onClose }: Props) {
           Any other MCP client: streamable HTTP at <code>{url}</code> with the header{" "}
           <code>Authorization: Bearer &lt;key&gt;</code>.
         </p>
+        <p className="notice">{SAFETY_LINE}</p>
       </section>
 
       {issued && (

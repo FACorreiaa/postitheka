@@ -18,6 +18,17 @@ describe("parseDraftLink", () => {
     });
   });
 
+  it("reads a link the Go server made (internal/mcp composerURL, local run 2026-12-17)", () => {
+    const hash =
+      "#draft=eyJ2IjoxLCJ0ZXh0IjoiSGVsbG8gZnJvbSBhbiBhc3Npc3RhbnQiLCJmaXJzdF9jb21tZW50IjoiI3Bvc3RpdGhla2EiLCJhY2NvdW50X2lkcyI6WyJkYzgzZDI3NC1hYmIxLTRhZGYtOTY0Yy1iNzUxOWI1ZjU1NjciXX0";
+    expect(parseDraftLink(hash)).toEqual({
+      text: "Hello from an assistant",
+      firstComment: "#postitheka",
+      accountIds: ["dc83d274-abb1-4adf-964c-b7519b5f5567"],
+      options: {},
+    });
+  });
+
   it("ignores anything else", () => {
     expect(parseDraftLink("")).toBeNull();
     expect(parseDraftLink("#other")).toBeNull();
