@@ -93,6 +93,13 @@ so far and introduces none: anything still undecided is marked **OPEN** and wait
   P2's gate. Flagged that neither brings a stranger in while the strangers count is 0; the owner
   decided they belong in the MVP anyway.
 
+## Decisions recorded 2026-12-17
+
+- **Postitheka gets an MCP server** (owner, 2026-12-17: "Also build Postitheka MCP"), so an AI
+  assistant such as Muse can read posts and accounts and prepare posts (MCP-001). Web settings
+  and the landing page say "Connect Muse"; the iOS headline stays generic, with Muse only as a
+  step label; App Store copy is drafted, not submitted (`marketing/app-store-mcp-copy.md`).
+
 ## Waiting on the owner
 
 Nothing below blocks building; it blocks shipping. Each is an account, a decision or a key that
@@ -176,6 +183,7 @@ Strangers who have published a post: **0**.
 | IOS-003 | Built, unverified | `ComposerView`, `Composer` (kit, tested); `PublishFlowTests` UI test published to a local server and saw the outcome in Sent | Photos path not exercised by the UI test |
 | IOS-004, IOS-005 | Open | | |
 | BRD-001 | Gate 1 passed, waiting on the device check | Branch `brd-001-mascot-3d`. `build_mascot3d.py` builds `mascot.glb` and `Mascot.usdz`; since 2026-11-15 from the tablet model with a drawn smile (1544 KB, 876 KB gzip, 20 draw calls, 129k triangles; `Mascot.usdz` 1640 KB, passes `usdchecker --arkit`), before that without the tablet (1047 KB, 616 KB gzip, 15 draw calls, 87k triangles; 1144 KB). Seen rendering in Chrome (model in ~1.4 s from the dev server, canvas swaps in, turns and floats) and in the iOS 26 simulator on a Beta build; flat mascot kept with a broken URL. Headless Chrome (software WebGL, dev and production builds, 2026-11-13): live in 0.9–1.3 s; one WebGL context left (the probe's is released); 15 draws a frame, none while the tab is hidden or the mascot is scrolled off, resumes after; reduced motion and Save-Data send no request and keep the flat mascot; no WebGL fetches the config only, never three. In the first ~5 runs the scene chunk's fetch was aborted (`net::ERR_ABORTED`, cause not found) and the flat mascot stayed, as designed; not seen again in 36 runs. Both drivers' tests, `task check` and `task ios:check` (Release proof with the model present) green | Entry budget raised 1 KiB to 80896 B (owner, 2026-11-13: Vite's preload wrapper). Gate 1 (the recolour) passed: owner, 2026-11-13. Waiting on the owner's device check: fps, memory, Low Power Mode and Reduce Motion on iOS, a real GPU |
+| MCP-001 | Built, unverified | `migrations/20261217120000_agent_keys.sql`, `GET/POST /v1/agent-keys`, `DELETE /v1/agent-keys/{id}`, `internal/service/agentkeys.go`, `Service.CheckPost`, `internal/mcp` at `POST /v1/mcp`; `TestAgentKeysAreHashedScopedAndRevocable`, `TestCheckPostStoresNothing`, `internal/mcp/mcp_test.go` (401s with the realm incl. revoked, wrong-prefix and API-token keys; no Origin passes, another site's 403; tools/list by scope and hidden tools refused; one user's key sees nothing of another's; check and draft store nothing; publish_post idempotent); web `mcp-setup.test.ts`, `draft-link.test.ts`; kit `MCPSetupTests` | Not deployed. Never connected from a real assistant. Web Settings and iOS ConnectView not looked at in a browser or simulator by the agent. `create_draft` stores nothing: it returns a composer link (see MCP-001) |
 | IOS-006 | Built, unverified | `POST /v1/targets/{id}/handoff`; `TestAssistedHandoff` (incl. expiry after an hour, `internal/jobs/handoffs.go`); kit `aWhatsAppHandoffOpensAfterPublishingAndIsReported`; UI test `testWhatsAppHandoffClosedWithoutSending` recorded the cancel as failed | WhatsApp is not on the simulator: the share sheet opened and was dismissed, but a real send was never tried. Needs a device |
 | IOS-007 | Done | Release/Beta `API_BASE_URL`, shared scheme, `PrivacyInfo.xcprivacy`, `ios/tools/testflight.sh`; `task ios:check` green. Build 20261116.1046 uploaded by `task ios:testflight` on 2026-11-16 (PR #29); marked done by the owner the same day | |
 
@@ -750,6 +758,33 @@ access (Xcode signed in, or an API key). External testers also need a privacy po
 
 **Done when:** a build uploaded by `task ios:testflight` installs from TestFlight on the owner's
 phone and talks to production.
+
+### MCP-001 · MCP server for AI assistants · M
+Owner, 2026-12-17. A remote MCP server (streamable HTTP, stateless) at `POST /v1/mcp`, so an
+assistant can use Postitheka with a key the person made for it.
+
+- **Keys** (`agent_keys`): `pst_mcp_` + 32 random bytes, base64url; only the SHA-256 is kept,
+  with the first few characters to tell keys apart. Made, listed and revoked by the person
+  (`/v1/agent-keys`, API token). A key is never an API token and the reverse: each door refuses
+  the other's prefix before any lookup.
+- **Scope**, chosen at creation: `read` (list_accounts, list_platforms, list_posts, get_post),
+  `draft` (+ check_post, create_draft), `publish` (+ publish_post). Publish is opt-in, off by
+  default in both clients, with a warning. `tools/list` shows a key only its scope's tools.
+- **No new rules.** check_post is `CreatePost`'s own validation, moved into `validatePost`.
+  publish_post is `CreatePost` with an idempotency key the tool requires, so a retry never posts
+  twice. No upload tool and no assisted destinations.
+- **create_draft stores nothing.** The plan said it would use "the drafted-targets flow", but
+  `drafted` is a TikTok target status, not an unsent post, and `CreatePost` always queues jobs.
+  So create_draft checks the post and returns a link to the web composer with the post in the
+  URL's fragment (`#draft=`); the person reviews it and presses Publish. Files are not carried.
+  A stored draft would be a new table and a new screen: **OPEN** if wanted.
+- Web: Settings (header), with the Connect Muse card, keys and the scope choice; a short
+  section on the sign-in page. iOS: Accounts → Connect your AI assistant, with ShareLink for
+  the message (never the key).
+
+**Done when:** after deploy, `initialize` and `tools/list` answer on
+`https://postitheka.facorreia.com/v1/mcp` with a read key and with a draft key and no Origin, and
+Muse connects with a key entered in its secure prompt and lists the tools.
 
 ---
 
