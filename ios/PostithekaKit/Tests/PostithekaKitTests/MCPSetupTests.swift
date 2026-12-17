@@ -9,6 +9,11 @@ struct MCPSetupTests {
         #expect(url.absoluteString == "https://postitheka.facorreia.com/v1/mcp")
     }
 
+    @Test func theGuideIsTheStaticConnectPageOnTheSameServer() {
+        let base = URL(string: "https://postitheka.facorreia.com")!
+        #expect(MCPSetup.guideURL(base: base).absoluteString == "https://postitheka.facorreia.com/connect/?from=app")
+    }
+
     @Test func theMessageNamesTheAppAndTheURLAndSendsTheKeyToTheSecurePrompt() {
         let message = MCPSetup.message(url: url)
         #expect(message.contains(url.absoluteString))

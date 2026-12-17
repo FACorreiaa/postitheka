@@ -41,6 +41,7 @@ Use this document to pick features, write scripts and plan recordings. Positioni
 | Accounts | "Accounts (n)" button in the header, opening a dialog | Accounts tab |
 | Disconnect | Disconnect button | Swipe, then Disconnect |
 | Community | "Join us on Discord" in the header | "Join us on Discord" under Community in Accounts |
+| AI assistant | "Connect your AI assistant" in the header ("AI assistant" on a phone), opening a dialog | "Connect your AI assistant" row in Accounts |
 
 ---
 
@@ -367,6 +368,21 @@ These appear in old docs, in brand copy or in the code, but a user cannot use th
 - **Headline.** "Join us on Discord."
 - **Recording.** Don't film the community server's members or messages.
 - **Video concept.** End-card call to action, if approved.
+
+## 18. Connect your AI assistant
+
+- **What it does.** Connects an MCP assistant (Muse, or any MCP client) to your Postitheka with a key you make and can revoke. With the default key it can read your accounts and posts, check a post against every chosen account's rules, and draft a post you finish in Postitheka: it returns a link that opens the composer, and stores and sends nothing. A key can be made to publish without you, off unless chosen.
+- **Problem.** Checking how posts did and writing the next one means opening the app.
+- **Benefit.** Ask in plain words: "Did yesterday's post go out everywhere?" (`list_posts`, `get_post`), "Is this short enough for my X and LinkedIn accounts?" (`check_post`), "Draft a post about Friday's launch." (`create_draft`).
+- **Platforms.** Both. The web may name Muse; iOS names no assistant except as a step label.
+- **Workflow.** Open Connect your AI assistant, create a key, copy the message, send it to Muse, enter the key only in Muse's secure prompt. Public guide at `/connect/`.
+- **Location.** Web header; iOS Accounts tab, then the row. Guide: `web/public/connect/index.html`.
+- **Code.** `internal/mcp/`, `web/src/Settings.tsx`, `ios/Postitheka/ConnectView.swift`; tests `internal/mcp/mcp_test.go`, `web/src/mcp-setup.test.ts`, `web/src/connect-page.test.ts`, kit `MCPSetupTests`.
+- **Status.** `experimental`. Not deployed, and never connected from a real assistant (MCP-001). Never claim a partnership: "works with", never "partnered with". No tool counts.
+- **Priority.** Medium; strong on screen once one real Muse session works.
+- **Headline.** "Ask your AI assistant about your posts."
+- **Recording.** Needs one real assistant session against a deployed server. Never show a key on screen.
+- **Video concept.** Ask Muse "Did yesterday's post go out everywhere?", then "Draft the next one", open the link, press Publish.
 
 ---
 

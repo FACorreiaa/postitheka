@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0b0e14" />
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="stylesheet" href="/legal.css" />
+    <title>Connect your AI assistant · Postitheka</title>
+    <meta name="description" content="Track your posts and draft new ones from Muse or any MCP assistant: what it can do, and how to connect it." />
+  </head>
+  <body>
+    <!-- The public guide for MCP-001, linked from Settings on the web and from the iOS app.
+         Static like the privacy and terms pages (PRV-001), so it costs the app nothing and needs no
+         sign-in. The message below is also in src/mcp-setup.ts and the iOS kit (MCPSetup.swift);
+         src/connect-page.test.ts fails if this copy drifts. No tool counts, no partners. -->
+    <main>
+      <header>
+        <img src="/favicon-32.png" alt="" width="40" height="40" />
+        <a href="/">Postitheka</a>
+      </header>
+
+      <h1>Connect your AI assistant</h1>
+      <p class="updated">Optional. You choose what it may do and can revoke it anytime.</p>
+
+      <p>
+        Postitheka works with Muse and any assistant that speaks MCP. Once connected, you can ask
+        it about your posts and have it check and draft new ones. It drafts a post you finish in
+        Postitheka: you attach any photos or video and press Publish yourself.
+      </p>
+
+      <h2>What can it do?</h2>
+      <ul>
+        <li>“Did yesterday’s post go out everywhere?” It reads each destination’s outcome, with links to what was published.</li>
+        <li>“Is this short enough for my X and LinkedIn accounts?” It checks the post against every chosen account’s rules, and stores and sends nothing.</li>
+        <li>“Draft a post about Friday’s launch.” It gives you a link that opens the post in Postitheka’s composer.</li>
+      </ul>
+      <p class="muted">
+        A key can also be made to publish posts without you pressing Publish. That is off unless
+        you choose it when you make the key.
+      </p>
+
+      <h2>Connect Muse</h2>
+      <ol>
+        <li>Sign in to Postitheka and open <strong>Connect your AI assistant</strong>: at the top of the page on the web, or in the Accounts tab on iPhone. Create a key and copy it.</li>
+        <li>
+          Send Muse this message:
+          <pre>Create a custom connector named Postitheka. It is a remote MCP server using streamable HTTP at https://postitheka.facorreia.com/v1/mcp. It needs the header "Authorization: Bearer &lt;key&gt;". Ask me for the key through your secure credential prompt, not in this chat. Then list its tools to check that it works.</pre>
+        </li>
+        <li>Muse asks for the key in a secure prompt. Enter it there.</li>
+      </ol>
+      <p class="notice">Paste your key only into your assistant’s secure credential prompt, never into a chat.</p>
+
+      <h2>Any other MCP client</h2>
+      <p>Add a remote MCP server using streamable HTTP:</p>
+      <pre>URL     https://postitheka.facorreia.com/v1/mcp
+Header  Authorization: Bearer &lt;key&gt;</pre>
+
+      <h2>Turning it off</h2>
+      <p>
+        Revoke a key in the same place you made it. An assistant using it loses access straight
+        away.
+      </p>
+
+      <footer>
+        <a href="/">Open Postitheka</a>
+        <a href="/privacy/">Privacy policy</a>
+        <a href="/terms/">Terms</a>
+      </footer>
+    </main>
+  </body>
+</html>

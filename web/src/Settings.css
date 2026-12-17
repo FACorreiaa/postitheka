@@ -9,6 +9,38 @@
   overflow-y: auto;
 }
 
+/* What you get, before how: the line under the title and the example questions. */
+.settings-lede {
+  margin: -0.5rem 0 1.25rem;
+  color: var(--ink);
+}
+
+.examples ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+  font-size: var(--s-1);
+}
+
+.examples a {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.examples a:hover,
+.examples a:focus-visible {
+  color: var(--gold-bright);
+}
+
+.settings .api-h {
+  margin-bottom: 0.75rem;
+  color: var(--muted);
+  font-size: var(--s-1);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
 .settings section.connect,
 .settings form.connect {
   padding-bottom: 1.25rem;

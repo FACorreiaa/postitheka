@@ -167,8 +167,10 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
           <button className="quiet" onClick={() => accountsDialog.current?.showModal()}>
             Accounts{accounts && accounts.length > 0 ? ` (${accounts.length})` : ""}
           </button>
+          {/* The Settings dialog, named for what it is for so people find it (MCP-001). Short on a
+              phone, where the four links share one row. */}
           <button className="quiet" onClick={() => setSettingsOpen(true)}>
-            Settings
+            <span className="long">Connect your </span>AI assistant
           </button>
           <a className="quiet" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">
             Join us on Discord
