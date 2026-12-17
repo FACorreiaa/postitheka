@@ -451,6 +451,11 @@ share `web/public/legal.css`, which repeats the app's colour tokens. Both sign-i
 them; the iOS app builds the links from `API_BASE_URL`. A change to what the server stores or
 who it sends data to changes the privacy page in the same change (PRV-001).
 
+`web/public/connect/` is the same kind of page: the public guide to connecting an AI assistant
+(MCP-001). Web Settings links to it as "Full guide" and the iOS app opens it as "Learn more"
+(`MCPSetup.guideURL`, from `API_BASE_URL`). It holds a copy of the Muse message with the
+production URL; `web/src/connect-page.test.ts` fails if that copy drifts from `mcp-setup.ts`.
+
 ### iOS (`ios/`, built: composer, Sent, accounts, WhatsApp handoff)
 
 SwiftUI, iOS 18. `PostithekaKit` (a local Swift package) holds everything testable without a
