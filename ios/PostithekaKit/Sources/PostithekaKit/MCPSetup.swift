@@ -16,9 +16,11 @@ public enum MCPSetup {
     /// The public guide on the same server (`web/public/connect/`): what an
     /// assistant can do and how to connect one, for "Learn more". Static, so it
     /// opens without signing in. The trailing slash is the page itself; without
-    /// it the server answers with a redirect first.
+    /// it the server answers with a redirect first. `from=app` marks a visit
+    /// from the app, like every app guide link: a guide page shows no pricing
+    /// link when opened that way (App Store 3.1.1).
     public static func guideURL(base: URL) -> URL {
-        base.appending(path: "connect/")
+        base.appending(path: "connect/").appending(queryItems: [URLQueryItem(name: "from", value: "app")])
     }
 
     /// The message an assistant is sent to build its own connector. It holds
