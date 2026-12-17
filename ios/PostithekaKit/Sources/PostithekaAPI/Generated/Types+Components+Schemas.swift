@@ -830,6 +830,125 @@ extension Components {
                 case comment_url
             }
         }
+        /// The most an assistant holding the key may do. read: list accounts, platforms and posts. draft: also check a post against every chosen destination and prepare it for the composer, where the person publishes it. publish: also send a post, with nobody pressing Publish.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/AgentKeyScope`.
+        @frozen public enum AgentKeyScope: String, Codable, Hashable, Sendable, CaseIterable {
+            case read = "read"
+            case draft = "draft"
+            case publish = "publish"
+        }
+        /// - Remark: Generated from `#/components/schemas/AgentKey`.
+        public struct AgentKey: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AgentKey/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AgentKey/name`.
+            public var name: Swift.String
+            /// The start of the key, to tell keys apart. Not usable on its own.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentKey/display_prefix`.
+            public var display_prefix: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AgentKey/scope`.
+            public var scope: Components.Schemas.AgentKeyScope
+            /// - Remark: Generated from `#/components/schemas/AgentKey/created_at`.
+            public var created_at: Foundation.Date
+            /// Absent until an assistant first uses the key.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentKey/last_used_at`.
+            public var last_used_at: Foundation.Date?
+            /// Absent while the key works.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentKey/revoked_at`.
+            public var revoked_at: Foundation.Date?
+            /// Creates a new `AgentKey`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - name:
+            ///   - display_prefix: The start of the key, to tell keys apart. Not usable on its own.
+            ///   - scope:
+            ///   - created_at:
+            ///   - last_used_at: Absent until an assistant first uses the key.
+            ///   - revoked_at: Absent while the key works.
+            public init(
+                id: Swift.String,
+                name: Swift.String,
+                display_prefix: Swift.String,
+                scope: Components.Schemas.AgentKeyScope,
+                created_at: Foundation.Date,
+                last_used_at: Foundation.Date? = nil,
+                revoked_at: Foundation.Date? = nil
+            ) {
+                self.id = id
+                self.name = name
+                self.display_prefix = display_prefix
+                self.scope = scope
+                self.created_at = created_at
+                self.last_used_at = last_used_at
+                self.revoked_at = revoked_at
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case name
+                case display_prefix
+                case scope
+                case created_at
+                case last_used_at
+                case revoked_at
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CreateAgentKeyRequest`.
+        public struct CreateAgentKeyRequest: Codable, Hashable, Sendable {
+            /// Trimmed; 1 to 60 characters. Says which assistant holds it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/CreateAgentKeyRequest/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CreateAgentKeyRequest/scope`.
+            public var scope: Components.Schemas.AgentKeyScope
+            /// Creates a new `CreateAgentKeyRequest`.
+            ///
+            /// - Parameters:
+            ///   - name: Trimmed; 1 to 60 characters. Says which assistant holds it.
+            ///   - scope:
+            public init(
+                name: Swift.String,
+                scope: Components.Schemas.AgentKeyScope
+            ) {
+                self.name = name
+                self.scope = scope
+            }
+            public enum CodingKeys: String, CodingKey {
+                case name
+                case scope
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CreatedAgentKey`.
+        public struct CreatedAgentKey: Codable, Hashable, Sendable {
+            /// The key, shown once. It goes into the assistant's secure credential prompt, never into a chat.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/CreatedAgentKey/key`.
+            public var key: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CreatedAgentKey/agent_key`.
+            public var agent_key: Components.Schemas.AgentKey
+            /// Creates a new `CreatedAgentKey`.
+            ///
+            /// - Parameters:
+            ///   - key: The key, shown once. It goes into the assistant's secure credential prompt, never into a chat.
+            ///   - agent_key:
+            public init(
+                key: Swift.String,
+                agent_key: Components.Schemas.AgentKey
+            ) {
+                self.key = key
+                self.agent_key = agent_key
+            }
+            public enum CodingKeys: String, CodingKey {
+                case key
+                case agent_key
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/Error`.
         public struct _Error: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/Error/message`.

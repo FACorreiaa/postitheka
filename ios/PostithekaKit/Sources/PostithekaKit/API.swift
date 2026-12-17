@@ -248,6 +248,39 @@ public struct API: Sendable {
         }
     }
 
+    // MARK: - Keys for AI assistants (MCP-001)
+
+    /// The user's agent keys, newest first, revoked ones included.
+    public func agentKeys() async throws(APIError) -> [AgentKey] {
+        let out = try await call { try await client.listAgentKeys() }
+        switch out {
+        case .ok(let r): return try body { try r.body.json }
+        case .unauthorized: throw .unauthorized
+        case .undocumented(let code, _): throw Self.unexpected(code)
+        }
+    }
+
+    /// Makes a key. The key itself is in the answer and nowhere else: show it
+    /// once, and never put it in a share sheet.
+    public func createAgentKey(name: String, scope: AgentKeyScope) async throws(APIError) -> CreatedAgentKey {
+        let out = try await call { try await client.createAgentKey(body: .json(.init(name: name, scope: scope))) }
+        switch out {
+        case .created(let r): return try body { try r.body.json }
+        case .badRequest(let r): throw .message(try body { try r.body.json.message })
+        case .unauthorized: throw .unauthorized
+        case .undocumented(let code, _): throw Self.unexpected(code)
+        }
+    }
+
+    public func revokeAgentKey(id: String) async throws(APIError) {
+        let out = try await call { try await client.revokeAgentKey(path: .init(agentKeyId: id)) }
+        switch out {
+        case .noContent, .notFound: return // already revoked is what was asked for
+        case .unauthorized: throw .unauthorized
+        case .undocumented(let code, _): throw Self.unexpected(code)
+        }
+    }
+
     // MARK: - Plumbing
 
     /// Only a transport failure is "unreachable". A response that arrived but

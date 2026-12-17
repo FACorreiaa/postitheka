@@ -102,6 +102,18 @@ struct AccountsView: View {
                 }
                 .brandRow()
 
+                // MCP-001: a settings row, nothing in onboarding (owner, 2026-12-17).
+                Section {
+                    NavigationLink {
+                        ConnectView()
+                    } label: {
+                        Label("Connect your AI assistant", systemImage: "key.horizontal")
+                    }
+                } footer: {
+                    Text("Optional. You choose what it may do and can revoke it anytime.")
+                }
+                .brandRow()
+
                 // Our own server, not a destination: the header and footer keep it
                 // apart from "Connect a Discord channel" above.
                 Section {

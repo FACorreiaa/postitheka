@@ -84,6 +84,24 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/posts/{postId}`.
     /// - Remark: Generated from `#/paths//v1/posts/{postId}/delete(cancelPost)`.
     func cancelPost(_ input: Operations.cancelPost.Input) async throws -> Operations.cancelPost.Output
+    /// Keys this user made for AI assistants (MCP-001), newest first, revoked ones included. The key itself is never returned again; only the start of it, to tell keys apart.
+    ///
+    ///
+    /// - Remark: HTTP `GET /v1/agent-keys`.
+    /// - Remark: Generated from `#/paths//v1/agent-keys/get(listAgentKeys)`.
+    func listAgentKeys(_ input: Operations.listAgentKeys.Input) async throws -> Operations.listAgentKeys.Output
+    /// Makes a key an AI assistant uses on the MCP endpoint (POST /v1/mcp, outside this spec). The key is in this answer and nowhere else: only its hash is stored. scope is the most the key may do, and publish is only ever what the caller asked for.
+    ///
+    ///
+    /// - Remark: HTTP `POST /v1/agent-keys`.
+    /// - Remark: Generated from `#/paths//v1/agent-keys/post(createAgentKey)`.
+    func createAgentKey(_ input: Operations.createAgentKey.Input) async throws -> Operations.createAgentKey.Output
+    /// Revokes a key at once: the next request an assistant makes with it is refused. The row stays, marked revoked. Revoking one already revoked answers 404.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /v1/agent-keys/{agentKeyId}`.
+    /// - Remark: Generated from `#/paths//v1/agent-keys/{agentKeyId}/delete(revokeAgentKey)`.
+    func revokeAgentKey(_ input: Operations.revokeAgentKey.Input) async throws -> Operations.revokeAgentKey.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -265,6 +283,42 @@ extension APIProtocol {
         headers: Operations.cancelPost.Input.Headers = .init()
     ) async throws -> Operations.cancelPost.Output {
         try await cancelPost(Operations.cancelPost.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Keys this user made for AI assistants (MCP-001), newest first, revoked ones included. The key itself is never returned again; only the start of it, to tell keys apart.
+    ///
+    ///
+    /// - Remark: HTTP `GET /v1/agent-keys`.
+    /// - Remark: Generated from `#/paths//v1/agent-keys/get(listAgentKeys)`.
+    public func listAgentKeys(headers: Operations.listAgentKeys.Input.Headers = .init()) async throws -> Operations.listAgentKeys.Output {
+        try await listAgentKeys(Operations.listAgentKeys.Input(headers: headers))
+    }
+    /// Makes a key an AI assistant uses on the MCP endpoint (POST /v1/mcp, outside this spec). The key is in this answer and nowhere else: only its hash is stored. scope is the most the key may do, and publish is only ever what the caller asked for.
+    ///
+    ///
+    /// - Remark: HTTP `POST /v1/agent-keys`.
+    /// - Remark: Generated from `#/paths//v1/agent-keys/post(createAgentKey)`.
+    public func createAgentKey(
+        headers: Operations.createAgentKey.Input.Headers = .init(),
+        body: Operations.createAgentKey.Input.Body
+    ) async throws -> Operations.createAgentKey.Output {
+        try await createAgentKey(Operations.createAgentKey.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Revokes a key at once: the next request an assistant makes with it is refused. The row stays, marked revoked. Revoking one already revoked answers 404.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /v1/agent-keys/{agentKeyId}`.
+    /// - Remark: Generated from `#/paths//v1/agent-keys/{agentKeyId}/delete(revokeAgentKey)`.
+    public func revokeAgentKey(
+        path: Operations.revokeAgentKey.Input.Path,
+        headers: Operations.revokeAgentKey.Input.Headers = .init()
+    ) async throws -> Operations.revokeAgentKey.Output {
+        try await revokeAgentKey(Operations.revokeAgentKey.Input(
             path: path,
             headers: headers
         ))
