@@ -107,7 +107,18 @@ struct AccountsView: View {
                     NavigationLink {
                         ConnectView()
                     } label: {
-                        Label("Connect your AI assistant", systemImage: "key.horizontal")
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Connect your AI assistant")
+                                // What you get, not how. Generic: no assistant is named
+                                // on iOS (App Store guidance, owner 2026-12-17).
+                                Text("Ask your AI assistant about your posts, and have it draft new ones.")
+                                    .font(.footnote)
+                                    .foregroundStyle(Color.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: "key.horizontal")
+                        }
                     }
                 } footer: {
                     Text("Optional. You choose what it may do and can revoke it anytime.")

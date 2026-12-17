@@ -32,6 +32,31 @@ struct ConnectView: View {
             }
             .brandRow()
 
+            // Each example is one the default key (check and prepare) can answer, with the
+            // internal/mcp tool that answers it. Publishing is left out: it needs a key
+            // made to publish, which is off unless chosen.
+            Section {
+                // list_posts, get_post
+                Text("“Did yesterday’s post go out everywhere?”")
+                // check_post, against the accounts list_accounts returns; stores nothing
+                Text("“Will this post fit every account I picked?”")
+                // create_draft: stores nothing, returns a link to the composer
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("“Draft a post about Friday’s launch.”")
+                    Text("It drafts a post you finish in Postitheka.")
+                        .font(.footnote)
+                        .foregroundStyle(Color.secondary)
+                }
+                if let base = model.baseURL {
+                    Link(destination: MCPSetup.guideURL(base: base)) {
+                        Label("Learn more", systemImage: "safari")
+                    }
+                }
+            } header: {
+                Text("What can it do?")
+            }
+            .brandRow()
+
             if let message {
                 Section {
                     Label("Create a key below and copy it.", systemImage: "1.circle")
