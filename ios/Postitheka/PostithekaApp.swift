@@ -41,14 +41,36 @@ struct RootView: View {
                 description: Text("This build has no server address. Set API_BASE_URL in its configuration.")
             )
         } else if model.signedIn {
+            // On the container, not on the tabs: the first run replaces them, and a task on the
+            // tabs would not run for someone who starts there, then run again on the way back.
+            SignedInView()
+                .task { await model.refresh() }
+        } else {
+            SignInView()
+        }
+    }
+}
+
+/// The tabs, or the first run while there is nowhere to post (ONB-001). Until the first accounts
+/// list arrives neither shows: the tabs would flash before the first run replaced them. A failed
+/// load falls back to the tabs, so the first run is only ever shown for a list that came back empty.
+private struct SignedInView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if model.firstRun.isPending {
+            // Neutral: no copy that would be wrong for someone who turns out to have accounts.
+            ProgressView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Brand.night)
+        } else if model.firstRun.isShown {
+            FirstRunView()
+        } else {
             TabView {
                 Tab("Compose", systemImage: "square.and.pencil") { ComposerView() }
                 Tab("Sent", systemImage: "tray.full") { SentView() }
                 Tab("Accounts", systemImage: "person.2") { AccountsView() }
             }
-            .task { await model.refresh() }
-        } else {
-            SignInView()
         }
     }
 }

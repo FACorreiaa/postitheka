@@ -87,20 +87,7 @@ struct AccountsView: View {
                     .brandRow()
                 }
 
-                Section {
-                    ForEach(model.platforms.filter { $0.connect == .oauth }, id: \.platform) { info in
-                        Button(opening == info.platform ? "Opening…" : "Connect \(info.platform.displayName)") {
-                            Task { await connect(info.platform) }
-                        }
-                        .disabled(opening != nil)
-                    }
-                    Button("Connect a Discord channel") { connecting = true }
-                } footer: {
-                    if model.platforms.contains(where: { $0.connect == .oauth }) {
-                        Text("You sign in on the platform’s own page; Postitheka never sees your password.")
-                    }
-                }
-                .brandRow()
+                ConnectDestinations(opening: opening, connectingDiscord: $connecting) { await connect($0) }
 
                 // MCP-001: a settings row, nothing in onboarding (owner, 2026-12-17).
                 Section {
@@ -167,11 +154,7 @@ struct AccountsView: View {
     private func connect(_ platform: Platform) async {
         opening = platform
         outcome = nil
-        outcome = await model.connect(platform) { url in
-            // Closing the page throws canceledLogin: the user changed their
-            // mind, which needs no message.
-            try? await webAuthentication.authenticate(using: url, callbackURLScheme: connectCallbackScheme)
-        }
+        outcome = await model.connect(platform, in: webAuthentication)
         opening = nil
     }
 }
@@ -195,54 +178,3 @@ private struct NoAccounts: View {
 
 /// Invite from the #postitheka channel of our community server.
 private let discordURL = URL(string: "https://discord.gg/nYhWNMRJC")!
-
-private struct ConnectDiscordView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var webhookURL = ""
-    @State private var name = ""
-    @State private var error: String?
-    @State private var busy = false
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("https://discord.com/api/webhooks/…", text: $webhookURL)
-                        .keyboardType(.URL)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                } header: {
-                    Text("Webhook URL")
-                } footer: {
-                    Text("In Discord: channel settings, Integrations, Webhooks, New Webhook, Copy Webhook URL.")
-                }
-                .brandRow()
-                Section("Name (optional)") {
-                    TextField("#announcements", text: $name)
-                }
-                .brandRow()
-                if let error {
-                    Section { Text(error).foregroundStyle(.red) }.brandRow()
-                }
-            }
-            .brandBackdrop()
-            .navigationTitle("Connect Discord")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Connect") {
-                        Task {
-                            busy = true
-                            error = await model.connectDiscord(webhookURL: webhookURL, name: name)
-                            busy = false
-                            if error == nil { dismiss() }
-                        }
-                    }
-                    .disabled(webhookURL.isEmpty || busy)
-                }
-            }
-        }
-    }
-}
