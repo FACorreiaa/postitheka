@@ -44,8 +44,11 @@ struct ComposerView: View {
 
                 Section("Stamps") {
                     if model.accounts.isEmpty {
-                        Text("Connect an account under Accounts to choose where this goes.")
+                        // The assisted stamps below need no account, so the line names them.
+                        Text("Nothing connected yet. \(ShareSheet.platforms.map(\.displayName).formatted(.list(type: .and))), below, need no account.")
                             .foregroundStyle(.secondary)
+                        // Back to the first run (ONB-001), which lists every destination.
+                        Button("Choose a destination") { model.firstRun.reopen() }
                     }
                     let brands = PostithekaKit.brands(of: composer.accounts)
                     if !brands.isEmpty {

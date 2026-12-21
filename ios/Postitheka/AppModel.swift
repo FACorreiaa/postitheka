@@ -27,6 +27,8 @@ final class AppModel {
     let composer: Composer
     /// When to ask for an App Store rating; a post the server accepted counts.
     let reviewPrompter = ReviewPrompter()
+    /// The first run instead of the tabs while there is no account (ONB-001).
+    let firstRun = FirstRun()
 
     init() {
         let url = baseURL ?? URL(string: "http://invalid")!
@@ -69,20 +71,25 @@ final class AppModel {
     func signOut() {
         tokens.write(nil)
         signedIn = false
+        firstRun.reset()
         platforms = []
         accounts = []
         posts = []
     }
 
     func refresh() async {
-        await run {
+        let loaded = await run {
             async let platforms = api.platforms()
             async let accounts = api.accounts()
             async let posts = api.posts()
             (self.platforms, self.accounts, self.posts) = try await (platforms, accounts, posts)
             composer.accounts = self.accounts
+            firstRun.observe(accounts: self.accounts)
             composer.rules = Dictionary(uniqueKeysWithValues: self.platforms.map { ($0.platform, $0.rules) })
         }
+        // Without a list the tabs show, as before the first run: it is only ever shown for a list
+        // the server returned empty. Not after a 401: that signed out, and the next person waits.
+        if !loaded && signedIn { firstRun.observeFailure() }
     }
 
     func refreshPosts() async {
@@ -128,6 +135,7 @@ final class AppModel {
             let account = try await api.connectDiscord(webhookURL: webhookURL, displayName: name.isEmpty ? nil : name)
             accounts.append(account)
             composer.accounts = accounts
+            firstRun.observe(accounts: accounts)
             return nil
         } catch {
             if error == .unauthorized { signOut() }
@@ -172,6 +180,7 @@ final class AppModel {
             try await api.disconnect(accountID: account.id)
             accounts.removeAll { $0.id == account.id }
             composer.accounts = accounts
+            firstRun.observe(accounts: accounts)
             composer.selected.remove(account.id)
         }
     }
@@ -184,13 +193,17 @@ final class AppModel {
         } }
     }
 
-    private func run(_ work: () async throws -> Void) async {
+    /// Whether the work succeeded.
+    @discardableResult
+    private func run(_ work: () async throws -> Void) async -> Bool {
         do {
             try await work()
             loadError = nil
+            return true
         } catch {
             let error = error as? APIError ?? .unreachable
             if error == .unauthorized { signOut() } else { loadError = error.localizedDescription }
+            return false
         }
     }
 }

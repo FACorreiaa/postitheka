@@ -42,11 +42,14 @@ interface Props {
   initial?: DraftLink | null;
   accounts: Account[] | null;
   platforms: PlatformInfo[];
+  /** Opens Accounts, where a stale account is connected again. */
   onConnect: () => void;
+  /** With no account at all: back to the first run (ONB-001), which lists every destination. */
+  onFirstRun: () => void;
   onPublished: (post: Post) => void;
 }
 
-export function Composer({ initial, accounts, platforms, onConnect, onPublished }: Props) {
+export function Composer({ initial, accounts, platforms, onConnect, onFirstRun, onPublished }: Props) {
   const [text, setText] = useState(initial?.text ?? "");
   // Posted under the post once it is out (POST-002): hashtags and links.
   const [comment, setComment] = useState(initial?.firstComment ?? "");
@@ -297,9 +300,9 @@ export function Composer({ initial, accounts, platforms, onConnect, onPublished 
           <p className="help">Loading your accounts…</p>
         ) : accounts.length === 0 ? (
           <div className="empty">
-            <p>Connect a channel to start posting.</p>
-            <button className="primary" onClick={onConnect}>
-              Connect Discord
+            <p>Connect a destination to start posting.</p>
+            <button className="primary" onClick={onFirstRun}>
+              Choose a destination
             </button>
           </div>
         ) : (

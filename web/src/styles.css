@@ -408,6 +408,17 @@ label {
   align-items: start;
 }
 
+/* display: grid above would otherwise beat the hidden attribute (first run, ONB-001). */
+.desk[hidden] {
+  display: none;
+}
+
+/* Until the first accounts list says desk or first run (ONB-001). */
+.waiting {
+  padding: 4rem 1rem;
+  text-align: center;
+}
+
 @media (max-width: 52rem) {
   .desk {
     grid-template-columns: minmax(0, 1fr);

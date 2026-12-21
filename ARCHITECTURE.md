@@ -443,6 +443,16 @@ git-ignored `out/mascot3d/`; Vite serves that folder at `/mascot3d/` in developm
 never reaches `dist` or the binary. A beta deployment points the variable at a CDN (undecided).
 `scripts/size-budget.mjs` holds the entry's gzip budget and the lazy total separately.
 
+**First run (ONB-001).** A signed-in person with no account sees `FirstRun.tsx` in place of the
+desk: one line on why, the same connect options as Accounts (`Connect.tsx`), and Skip for now.
+It is derived from `GET /v1/accounts` (`first-run.ts`): shown only once the list has arrived
+empty, gone as soon as it holds an account, and not shown again in the same session when the
+last account is disconnected. The only state on the device is `postitheka.firstRun.skipped` in
+`localStorage`, cleared on sign-out. Until the first list arrives a neutral "Loading…" stands
+in for both (`awaitsFirstList`), so the desk does not flash before the first run replaces it; a
+failed load falls back to the desk. The composer's empty state opens it again. Its own chunk,
+like Settings, since only someone with no account loads it.
+
 ### Privacy and terms (`web/public/privacy/`, `web/public/terms/`)
 
 Static HTML copied into `web/dist` by Vite and served by `web.Handler` as directories
@@ -477,6 +487,12 @@ compiles into Debug and Beta only: `SignInView` picks it under `#if DEBUG || BET
 (`EXCLUDED_SOURCE_FILE_NAMES`; the app target is a synchronized folder, so that is the lever).
 `ios/tools/release-proof.sh` builds Release and fails if any of them got in. The motion driver
 is `MascotMotion` in PostithekaKit, tested with the web's numbers.
+
+First run (ONB-001): the same rules as the web, in `FirstRun` (PostithekaKit, tested), with the
+skip in `UserDefaults`. `SignedInView` shows a neutral progress view until the first accounts
+list arrives (`FirstRun.isPending`; a failed load falls back to the tabs), then `FirstRunView` in
+place of the tabs while it is empty and not skipped; `ConnectDestinations` is the connect section
+it shares with Accounts. Its one line says that WhatsApp and Reddit need no account.
 
 Beta and Release talk to production; Debug talks to the local server. TestFlight builds come
 from `ios/tools/testflight.sh`: an archive of Beta through the shared `Postitheka` scheme,

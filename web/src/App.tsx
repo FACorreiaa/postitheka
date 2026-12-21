@@ -5,6 +5,7 @@ import lockup from "./assets/lockup-horizontal-on-dark.svg";
 import { Mascot3D } from "./components/Mascot3D";
 import { Composer } from "./Composer";
 import { type DraftLink, parseDraftLink } from "./draft-link";
+import { awaitsFirstList, type Eligibility, nextEligibility, readSkipped, showsFirstRun, writeSkipped } from "./first-run";
 import { DISCORD_URL } from "./links";
 import { mcpUrl, museMessage } from "./mcp-setup";
 import { ProviderSignIn } from "./ProviderSignIn";
@@ -13,6 +14,8 @@ import { Sent } from "./Sent";
 
 // Its own chunk, fetched when Settings is first opened: the entry has a size budget.
 const Settings = lazy(() => import("./Settings"));
+// The same for the first run (ONB-001): only someone with no account ever sees it.
+const FirstRun = lazy(() => import("./FirstRun"));
 
 // Sources live in brand/; these are copies.
 function Logo() {
@@ -24,6 +27,7 @@ export function App() {
 
   const signOut = useCallback(() => {
     writeToken(null);
+    writeSkipped(false);
     setToken(null);
   }, []);
   useEffect(() => setUnauthorizedHandler(signOut), [signOut]);
@@ -107,6 +111,9 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
   const [platforms, setPlatforms] = useState<PlatformInfo[]>([]);
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [loadError, setLoadError] = useState("");
+  // ONB-001: the first run, derived from the accounts list; only "skipped" is kept on the device.
+  const [eligible, setEligible] = useState<Eligibility>(null);
+  const [skipped, setSkipped] = useState(readSkipped);
   const accountsDialog = useRef<HTMLDialogElement>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [outcome] = useState(readConnectOutcome);
@@ -127,8 +134,10 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
 
   const loadAccounts = useCallback(async () => {
     const { data, error } = await api.GET("/v1/accounts");
-    if (data) setAccounts(data);
-    else setLoadError(messageOf(error));
+    if (data) {
+      setAccounts(data);
+      setEligible((prev) => nextEligibility(prev, data));
+    } else setLoadError(messageOf(error));
   }, []);
 
   const loadPosts = useCallback(async () => {
@@ -156,6 +165,20 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
     const id = setInterval(() => void loadPosts(), 2000);
     return () => clearInterval(id);
   }, [inFlight, loadPosts]);
+
+  const firstRun = showsFirstRun(eligible, accounts, skipped);
+  // Neither the desk nor the first run until the first accounts list decides between them. Only
+  // the accounts load sets loadError; a failure there falls back to the desk.
+  const waiting = awaitsFirstList(eligible, skipped, loadError !== "");
+  const wait = (
+    <p className="help waiting" role="status">
+      Loading…
+    </p>
+  );
+  const skipFirstRun = (value: boolean) => {
+    writeSkipped(value);
+    setSkipped(value);
+  };
 
   return (
     <>
@@ -187,18 +210,32 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
         </p>
       )}
 
-      {draft && (
+      {waiting && wait}
+
+      {firstRun && (
+        <Suspense fallback={wait}>
+          <FirstRun platforms={platforms} onConnected={loadAccounts} onSkip={() => skipFirstRun(true)} />
+        </Suspense>
+      )}
+
+      {draft && !firstRun && !waiting && (
         <p className="notice banner" role="status">
           Your assistant prepared this post. Check it, attach any photos or video, then press Publish.
         </p>
       )}
 
-      <main className="desk">
+      {/* Hidden, not unmounted, under the first run: "Choose a destination" must not lose a post
+          already being written. */}
+      <main className="desk" hidden={firstRun || waiting}>
         <Composer
           initial={draft}
           accounts={accounts}
           platforms={platforms}
           onConnect={() => accountsDialog.current?.showModal()}
+          onFirstRun={() => {
+            setEligible(true);
+            skipFirstRun(false);
+          }}
           onPublished={(post) => setPosts((prev) => [post, ...(prev ?? [])])}
         />
         <Sent

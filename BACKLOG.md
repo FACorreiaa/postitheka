@@ -191,6 +191,7 @@ Strangers who have published a post: **0**.
 | MCP-001 | Built, unverified | `migrations/20261217120000_agent_keys.sql`, `GET/POST /v1/agent-keys`, `DELETE /v1/agent-keys/{id}`, `internal/service/agentkeys.go`, `Service.CheckPost`, `internal/mcp` at `POST /v1/mcp`; `TestAgentKeysAreHashedScopedAndRevocable`, `TestCheckPostStoresNothing`, `internal/mcp/mcp_test.go` (401s with the realm incl. revoked, wrong-prefix and API-token keys; no Origin passes, another site's 403; tools/list by scope and hidden tools refused; one user's key sees nothing of another's; check and draft store nothing; publish_post idempotent); web `mcp-setup.test.ts`, `draft-link.test.ts`, `connect-page.test.ts` (the `/connect/` guide's copy of the message); kit `MCPSetupTests` | Not deployed. Never connected from a real assistant. Web Settings and iOS ConnectView not looked at in a browser or simulator by the agent. `create_draft` stores nothing: it returns a composer link (see MCP-001) |
 | IOS-006 | Built, unverified | `POST /v1/targets/{id}/handoff`; `TestAssistedHandoff` (incl. expiry after an hour, `internal/jobs/handoffs.go`); kit `aWhatsAppHandoffOpensAfterPublishingAndIsReported`; UI test `testWhatsAppHandoffClosedWithoutSending` recorded the cancel as failed | WhatsApp is not on the simulator: the share sheet opened and was dismissed, but a real send was never tried. Needs a device |
 | IOS-007 | Done | Release/Beta `API_BASE_URL`, shared scheme, `PrivacyInfo.xcprivacy`, `ios/tools/testflight.sh`; `task ios:check` green. Build 20261116.1046 uploaded by `task ios:testflight` on 2026-11-16 (PR #29); marked done by the owner the same day | |
+| ONB-001 | Built, unverified | `web/src/first-run.ts` (+ `first-run.test.ts`), `FirstRun.tsx`, `Connect.tsx` (shared with Accounts); kit `FirstRun` + `FirstRunTests`, `FirstRunView`, `ConnectDestinations`; UI test `FirstRunTests` (local server, user with no accounts); web looked at in headless Chrome at 1280 and 390 px against a local server | Never with a real connect: OAuth leaves for the platform and Discord needs a real webhook, so "gone once an account exists" is checked by unit tests and a seeded account row. Visual verdict is the owner's. Entry size budget raised 1 KiB |
 
 **Known gaps no item owns yet:** deleting a user removes their media rows by cascade but leaves the objects in the bucket. No route deletes a user yet; whichever item adds one must delete the objects too.
 
@@ -797,6 +798,27 @@ assistant can use Postitheka with a key the person made for it.
 `https://postitheka.facorreia.com/v1/mcp` with a read key and with a draft key and no Origin, and
 Muse connects with a key entered in its secure prompt and lists the tools.
 
+
+### ONB-001 · First run: connect your first destination · S
+Owner, 2026-12-17. A signed-in person with no connected account sees a first-run screen instead
+of an empty composer, on web and iOS.
+
+- One line (iOS: "Connect a destination, or skip: WhatsApp and Reddit need no account."; web:
+  "Connect a destination to start writing.", since WhatsApp and Reddit work only from the
+  phone), the destinations Accounts already offers (OAuth platforms the server lists, then a
+  Discord webhook), and Skip for now.
+- Derived from `GET /v1/accounts`, the server's truth; no migration and no API change. The only
+  local state is a "skipped" flag, cleared on sign-out. Shown only once the list arrives empty;
+  never while it loads (a neutral loading state, not the tabs or the desk) or after it fails
+  (the tabs or the desk, as before). Gone once one account exists, and not shown again in
+  that session if the last account is disconnected.
+- The composer's empty state opens it again ("Choose a destination").
+- No AI assistant row (MCP-001 stays in Settings and Accounts, owner 2026-12-17). The flat
+  mascot only, as `brand/README.md` allows for onboarding.
+
+**Done when:** a new user signing in on web and on iOS lands on the first run, connects one
+destination for real and lands in the composer with its stamp; Skip for now lands in the
+composer, and the owner has given the visual verdict.
 ---
 
 # Brand
