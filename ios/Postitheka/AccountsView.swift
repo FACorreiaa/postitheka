@@ -12,6 +12,7 @@ struct AccountsView: View {
     @State private var labelling: Account?
     @State private var brandDraft = ""
     @State private var brandError: String?
+    @State private var editingDefaults: BrandRecord?
     @State private var confirmingDeletion = false
     @State private var deleting = false
     @State private var deletionError: String?
@@ -78,6 +79,28 @@ struct AccountsView: View {
 
                 if let brandError {
                     Section { Text(brandError).foregroundStyle(.red) }.brandRow()
+                }
+
+                // BRAND-002: what a post written under each brand starts with.
+                if !model.brands.isEmpty {
+                    Section {
+                        ForEach(model.brands, id: \.id) { brand in
+                            Button { editingDefaults = brand } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(brand.name).foregroundStyle(Brand.cream)
+                                    Text(brand.default_first_comment ?? "None")
+                                        .font(.caption)
+                                        .foregroundStyle(Color.secondary)
+                                        .lineLimit(2)
+                                }
+                            }
+                        }
+                    } header: {
+                        Text("First comment by brand")
+                    } footer: {
+                        Text("Filled in when you write under the brand. You can change it before you publish.")
+                    }
+                    .brandRow()
                 }
 
                 if let outcome {
@@ -163,6 +186,11 @@ struct AccountsView: View {
             .brandBackdrop()
             .navigationTitle("Accounts")
             .sheet(isPresented: $connecting) { ConnectDiscordView() }
+            .sheet(isPresented: Binding(get: { editingDefaults != nil }, set: { if !$0 { editingDefaults = nil } })) {
+                if let brand = editingDefaults {
+                    DefaultCommentSheet(brand: brand) { await model.setDefaultFirstComment(brand, to: $0) }
+                }
+            }
             .alert("Brand", isPresented: Binding(get: { labelling != nil }, set: { if !$0 { labelling = nil } }), presenting: labelling) { account in
                 TextField("Brand", text: $brandDraft)
                 Button("Save") {
@@ -193,6 +221,64 @@ struct AccountsView: View {
         outcome = nil
         outcome = await model.connect(platform, in: webAuthentication)
         opening = nil
+    }
+}
+
+/// Edits what a brand's posts carry as their first comment to begin with.
+private struct DefaultCommentSheet: View {
+    let brand: BrandRecord
+    /// Returns what went wrong, or nil when it was saved.
+    let save: (String) async -> String?
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var comment: String
+    @State private var saving = false
+    @State private var error: String?
+
+    init(brand: BrandRecord, save: @escaping (String) async -> String?) {
+        self.brand = brand
+        self.save = save
+        _comment = State(initialValue: brand.default_first_comment ?? "")
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Hashtags and links", text: $comment, axis: .vertical)
+                        .lineLimit(2...6)
+                } header: {
+                    Text("First comment")
+                } footer: {
+                    if let error {
+                        Text(error).foregroundStyle(.red)
+                    } else {
+                        Text("Leave it empty for none.")
+                    }
+                }
+                .brandRow()
+            }
+            .brandBackdrop()
+            .navigationTitle(brand.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        Task {
+                            saving = true
+                            error = await save(comment)
+                            saving = false
+                            if error == nil { dismiss() }
+                        }
+                    }
+                    .disabled(saving)
+                }
+            }
+        }
+        .presentationDetents([.medium])
     }
 }
 

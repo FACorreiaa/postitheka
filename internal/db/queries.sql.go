@@ -28,6 +28,27 @@ func (q *Queries) AddPostMedia(ctx context.Context, arg AddPostMediaParams) erro
 	return err
 }
 
+const brandExists = `-- name: BrandExists :one
+SELECT EXISTS (
+    SELECT 1 FROM brands b WHERE b.user_id = $1 AND b.name = $2::text
+    UNION ALL
+    SELECT 1 FROM accounts a WHERE a.user_id = $1 AND a.brand = $2::text
+)
+`
+
+type BrandExistsParams struct {
+	UserID uuid.UUID
+	Name   string
+}
+
+// A label on an account counts before its record exists; see EnsureAccountBrands.
+func (q *Queries) BrandExists(ctx context.Context, arg BrandExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, brandExists, arg.UserID, arg.Name)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const claimUserForApple = `-- name: ClaimUserForApple :one
 UPDATE users SET apple_sub = $2 WHERE email = $1 AND apple_sub IS NULL
 RETURNING id, email, created_at, apple_sub, google_sub
@@ -366,9 +387,9 @@ func (q *Queries) CreateOAuthState(ctx context.Context, arg CreateOAuthStatePara
 }
 
 const createPost = `-- name: CreatePost :one
-INSERT INTO posts (user_id, text, first_comment, scheduled_at, idempotency_key, request_hash)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, user_id, text, scheduled_at, created_at, idempotency_key, request_hash, first_comment
+INSERT INTO posts (user_id, text, first_comment, scheduled_at, idempotency_key, request_hash, brand)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, user_id, text, scheduled_at, created_at, idempotency_key, request_hash, first_comment, brand
 `
 
 type CreatePostParams struct {
@@ -378,6 +399,7 @@ type CreatePostParams struct {
 	ScheduledAt    time.Time
 	IdempotencyKey *string
 	RequestHash    []byte
+	Brand          *string
 }
 
 func (q *Queries) CreatePost(ctx context.Context, arg CreatePostParams) (Post, error) {
@@ -388,6 +410,7 @@ func (q *Queries) CreatePost(ctx context.Context, arg CreatePostParams) (Post, e
 		arg.ScheduledAt,
 		arg.IdempotencyKey,
 		arg.RequestHash,
+		arg.Brand,
 	)
 	var i Post
 	err := row.Scan(
@@ -399,6 +422,7 @@ func (q *Queries) CreatePost(ctx context.Context, arg CreatePostParams) (Post, e
 		&i.IdempotencyKey,
 		&i.RequestHash,
 		&i.FirstComment,
+		&i.Brand,
 	)
 	return i, err
 }
@@ -558,6 +582,36 @@ func (q *Queries) DeleteUser(ctx context.Context, id uuid.UUID) (int64, error) {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const ensureAccountBrands = `-- name: EnsureAccountBrands :exec
+INSERT INTO brands (user_id, name)
+SELECT DISTINCT a.user_id, a.brand::text FROM accounts a
+WHERE a.user_id = $1 AND a.brand IS NOT NULL
+ON CONFLICT (user_id, name) DO NOTHING
+`
+
+// Makes the records missing for labels already on accounts. The release before
+// brands had records writes the label alone, during a deploy or a rollback.
+func (q *Queries) EnsureAccountBrands(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, ensureAccountBrands, userID)
+	return err
+}
+
+const ensureBrand = `-- name: EnsureBrand :exec
+INSERT INTO brands (user_id, name) VALUES ($1, $2)
+ON CONFLICT (user_id, name) DO NOTHING
+`
+
+type EnsureBrandParams struct {
+	UserID uuid.UUID
+	Name   string
+}
+
+// Finds or makes the brand: one named on a second account is the same brand.
+func (q *Queries) EnsureBrand(ctx context.Context, arg EnsureBrandParams) error {
+	_, err := q.db.Exec(ctx, ensureBrand, arg.UserID, arg.Name)
+	return err
 }
 
 const expireHandoffs = `-- name: ExpireHandoffs :execrows
@@ -735,7 +789,7 @@ func (q *Queries) GetMediaByIDs(ctx context.Context, arg GetMediaByIDsParams) ([
 }
 
 const getPost = `-- name: GetPost :one
-SELECT id, user_id, text, scheduled_at, created_at, idempotency_key, request_hash, first_comment FROM posts WHERE id = $1 AND user_id = $2
+SELECT id, user_id, text, scheduled_at, created_at, idempotency_key, request_hash, first_comment, brand FROM posts WHERE id = $1 AND user_id = $2
 `
 
 type GetPostParams struct {
@@ -755,12 +809,13 @@ func (q *Queries) GetPost(ctx context.Context, arg GetPostParams) (Post, error) 
 		&i.IdempotencyKey,
 		&i.RequestHash,
 		&i.FirstComment,
+		&i.Brand,
 	)
 	return i, err
 }
 
 const getPostByIdempotencyKey = `-- name: GetPostByIdempotencyKey :one
-SELECT id, user_id, text, scheduled_at, created_at, idempotency_key, request_hash, first_comment FROM posts WHERE user_id = $1 AND idempotency_key = $2
+SELECT id, user_id, text, scheduled_at, created_at, idempotency_key, request_hash, first_comment, brand FROM posts WHERE user_id = $1 AND idempotency_key = $2
 `
 
 type GetPostByIdempotencyKeyParams struct {
@@ -780,6 +835,7 @@ func (q *Queries) GetPostByIdempotencyKey(ctx context.Context, arg GetPostByIdem
 		&i.IdempotencyKey,
 		&i.RequestHash,
 		&i.FirstComment,
+		&i.Brand,
 	)
 	return i, err
 }
@@ -1042,6 +1098,43 @@ func (q *Queries) ListAgentKeys(ctx context.Context, userID uuid.UUID) ([]AgentK
 	return items, nil
 }
 
+const listBrands = `-- name: ListBrands :many
+SELECT b.id, b.user_id, b.name, b.default_first_comment, b.created_at FROM brands b
+WHERE b.user_id = $1
+  AND (EXISTS (SELECT 1 FROM accounts a WHERE a.user_id = b.user_id AND a.brand = b.name)
+    OR EXISTS (SELECT 1 FROM posts p WHERE p.user_id = b.user_id AND p.brand = b.name))
+ORDER BY lower(b.name), b.name
+`
+
+// Only brands in use. One that was mistyped and corrected keeps its row, with
+// its defaults if it had any, and is offered again only once something
+// carries it.
+func (q *Queries) ListBrands(ctx context.Context, userID uuid.UUID) ([]Brand, error) {
+	rows, err := q.db.Query(ctx, listBrands, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Brand{}
+	for rows.Next() {
+		var i Brand
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Name,
+			&i.DefaultFirstComment,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPostMedia = `-- name: ListPostMedia :many
 SELECT pm.post_id, m.id, m.user_id, m.object_key, m.content_type, m.size_bytes, m.verified_at, m.created_at, m.duration_ms, m.width, m.height
 FROM post_media pm
@@ -1141,7 +1234,7 @@ func (q *Queries) ListPostTargets(ctx context.Context, postIds []uuid.UUID) ([]P
 }
 
 const listPosts = `-- name: ListPosts :many
-SELECT id, user_id, text, scheduled_at, created_at, idempotency_key, request_hash, first_comment FROM posts
+SELECT id, user_id, text, scheduled_at, created_at, idempotency_key, request_hash, first_comment, brand FROM posts
 WHERE user_id = $1
 ORDER BY created_at DESC
 LIMIT $2
@@ -1170,6 +1263,50 @@ func (q *Queries) ListPosts(ctx context.Context, arg ListPostsParams) ([]Post, e
 			&i.IdempotencyKey,
 			&i.RequestHash,
 			&i.FirstComment,
+			&i.Brand,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPostsByBrand = `-- name: ListPostsByBrand :many
+SELECT id, user_id, text, scheduled_at, created_at, idempotency_key, request_hash, first_comment, brand FROM posts
+WHERE user_id = $1 AND brand = $3::text
+ORDER BY created_at DESC
+LIMIT $2
+`
+
+type ListPostsByBrandParams struct {
+	UserID uuid.UUID
+	Limit  int32
+	Brand  string
+}
+
+func (q *Queries) ListPostsByBrand(ctx context.Context, arg ListPostsByBrandParams) ([]Post, error) {
+	rows, err := q.db.Query(ctx, listPostsByBrand, arg.UserID, arg.Limit, arg.Brand)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Post{}
+	for rows.Next() {
+		var i Post
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Text,
+			&i.ScheduledAt,
+			&i.CreatedAt,
+			&i.IdempotencyKey,
+			&i.RequestHash,
+			&i.FirstComment,
+			&i.Brand,
 		); err != nil {
 			return nil, err
 		}
@@ -1195,7 +1332,7 @@ func (q *Queries) LockAccountCredentials(ctx context.Context, id uuid.UUID) ([]b
 }
 
 const lockPost = `-- name: LockPost :one
-SELECT id, user_id, text, scheduled_at, created_at, idempotency_key, request_hash, first_comment FROM posts WHERE id = $1 AND user_id = $2 FOR UPDATE
+SELECT id, user_id, text, scheduled_at, created_at, idempotency_key, request_hash, first_comment, brand FROM posts WHERE id = $1 AND user_id = $2 FOR UPDATE
 `
 
 type LockPostParams struct {
@@ -1217,6 +1354,7 @@ func (q *Queries) LockPost(ctx context.Context, arg LockPostParams) (Post, error
 		&i.IdempotencyKey,
 		&i.RequestHash,
 		&i.FirstComment,
+		&i.Brand,
 	)
 	return i, err
 }
@@ -1609,6 +1747,31 @@ func (q *Queries) SetAccountBrand(ctx context.Context, arg SetAccountBrandParams
 		&i.CreatedAt,
 		&i.Brand,
 		&i.NeedsReconnectAt,
+	)
+	return i, err
+}
+
+const setBrandDefaults = `-- name: SetBrandDefaults :one
+UPDATE brands SET default_first_comment = $3
+WHERE id = $1 AND user_id = $2
+RETURNING id, user_id, name, default_first_comment, created_at
+`
+
+type SetBrandDefaultsParams struct {
+	ID                  uuid.UUID
+	UserID              uuid.UUID
+	DefaultFirstComment *string
+}
+
+func (q *Queries) SetBrandDefaults(ctx context.Context, arg SetBrandDefaultsParams) (Brand, error) {
+	row := q.db.QueryRow(ctx, setBrandDefaults, arg.ID, arg.UserID, arg.DefaultFirstComment)
+	var i Brand
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.DefaultFirstComment,
+		&i.CreatedAt,
 	)
 	return i, err
 }

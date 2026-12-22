@@ -1,6 +1,7 @@
 import { useId, useMemo, useRef, useState } from "react";
-import { type Account, api, type Issue, messageOf, type PlatformInfo, type Post, putFile } from "./api";
-import { ALL_BRANDS, type BrandFilter, brandsOf, matchesBrand, resolveFilter } from "./brands";
+import { type Account, api, type Brand, type Issue, messageOf, type PlatformInfo, type Post, putFile } from "./api";
+import { BrandChips } from "./BrandChips";
+import { ALL_BRANDS, type BrandFilter, brandsOf, commentUnder, matchesBrand, resolveFilter } from "./brands";
 import type { DraftLink } from "./draft-link";
 import { readVideoFacts, type VideoFacts } from "./lib/video-facts";
 import { countText, type Draft, platformNames, problems } from "./rules";
@@ -41,6 +42,8 @@ interface Props {
   /** A post an AI assistant prepared (MCP-001); the person still presses Publish. */
   initial?: DraftLink | null;
   accounts: Account[] | null;
+  /** The brands' records, for their defaults (BRAND-002). */
+  brands: Brand[];
   platforms: PlatformInfo[];
   /** Opens Accounts, where a stale account is connected again. */
   onConnect: () => void;
@@ -49,10 +52,11 @@ interface Props {
   onPublished: (post: Post) => void;
 }
 
-export function Composer({ initial, accounts, platforms, onConnect, onFirstRun, onPublished }: Props) {
+export function Composer({ initial, accounts, brands, platforms, onConnect, onFirstRun, onPublished }: Props) {
   const [text, setText] = useState(initial?.text ?? "");
   // Posted under the post once it is out (POST-002): hashtags and links.
-  const [comment, setComment] = useState(initial?.firstComment ?? "");
+  // null until the person writes one, which is when the brand's default shows (BRAND-002).
+  const [typedComment, setTypedComment] = useState<string | null>(initial?.firstComment || null);
   const [files, setFiles] = useState<Attachment[]>([]);
   const [selected, setSelected] = useState<Set<string>>(() => new Set(initial?.accountIds ?? []));
   const [scheduleAt, setScheduleAt] = useState("");
@@ -69,17 +73,17 @@ export function Composer({ initial, accounts, platforms, onConnect, onFirstRun, 
   const commentId = useId();
 
   const rulesFor = useMemo(() => new Map(platforms.map((p) => [p.platform as string, p.rules])), [platforms]);
+  // A prepared post shows every brand, so none of the accounts it names is hidden.
+  const [brandChoice, setBrandChoice] = useState<BrandFilter>(() => (initial ? ALL_BRANDS : readBrand()));
+  const names = useMemo(() => brandsOf(accounts ?? []), [accounts]);
+  const brand = resolveFilter(accounts ?? [], brandChoice);
+  const shown = (accounts ?? []).filter((a) => matchesBrand(a, brand));
+  const comment = commentUnder(typedComment, brand, brands);
   const draft: Draft = {
     text,
     comment,
     media: files.map((f) => ({ contentType: f.file.type, size: f.file.size, ...f.video })),
   };
-
-  // A prepared post shows every brand, so none of the accounts it names is hidden.
-  const [brandChoice, setBrandChoice] = useState<BrandFilter>(() => (initial ? ALL_BRANDS : readBrand()));
-  const brands = useMemo(() => brandsOf(accounts ?? []), [accounts]);
-  const brand = resolveFilter(accounts ?? [], brandChoice);
-  const shown = (accounts ?? []).filter((a) => matchesBrand(a, brand));
 
   // Only what is on screen can be published to. A stamp affixed under one
   // brand and then hidden by another would send a post somewhere the person
@@ -91,6 +95,8 @@ export function Composer({ initial, accounts, platforms, onConnect, onFirstRun, 
   function showBrand(next: BrandFilter) {
     setBrandChoice(next);
     writeBrand(next);
+    // An emptied field was cleared for the last brand, not for this one.
+    setTypedComment((prev) => prev || null);
     setServerIssues([]);
   }
   const blocked = chosen.some((a) => {
@@ -184,6 +190,7 @@ export function Composer({ initial, accounts, platforms, onConnect, onFirstRun, 
     const body = {
       text,
       first_comment: comment.trim() || undefined,
+      brand: brand.kind === "brand" ? brand.brand : undefined,
       media_ids: files.map((f) => f.mediaId!),
       account_ids: chosen.map((a) => a.id),
       // Only for where the post goes: the server refuses options for an
@@ -215,7 +222,7 @@ export function Composer({ initial, accounts, platforms, onConnect, onFirstRun, 
       onPublished(data);
       files.forEach((f) => URL.revokeObjectURL(f.preview));
       setText("");
-      setComment("");
+      setTypedComment(null);
       setFiles([]);
       setOptions({});
       setScheduleAt("");
@@ -258,7 +265,7 @@ export function Composer({ initial, accounts, platforms, onConnect, onFirstRun, 
           placeholder="Hashtags and links, posted under the post once it is out"
           value={comment}
           onChange={(e) => {
-            setComment(e.target.value);
+            setTypedComment(e.target.value);
             setServerIssues([]);
           }}
           rows={2}
@@ -307,23 +314,7 @@ export function Composer({ initial, accounts, platforms, onConnect, onFirstRun, 
           </div>
         ) : (
           <>
-            {brands.length > 0 && (
-              <div className="brands" role="group" aria-label="Brand">
-                <button type="button" aria-pressed={brand.kind === "all"} onClick={() => showBrand(ALL_BRANDS)}>
-                  All
-                </button>
-                {brands.map((b) => (
-                  <button
-                    key={b}
-                    type="button"
-                    aria-pressed={brand.kind === "brand" && brand.brand === b}
-                    onClick={() => showBrand({ kind: "brand", brand: b })}
-                  >
-                    {b}
-                  </button>
-                ))}
-              </div>
-            )}
+            <BrandChips label="Brand" names={names} shown={brand} onShow={showBrand} />
             <ul className="stamps">
               {shown.map((a) => {
                 const rules = rulesFor.get(a.platform);

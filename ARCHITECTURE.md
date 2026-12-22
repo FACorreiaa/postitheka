@@ -76,9 +76,11 @@ a job cut off mid-request leaves its target `publishing`, and the next attempt f
 users ─┬─< api_tokens       token_hash (sha256), last_used_at   (users.apple_sub, google_sub: unique)
        ├─< agent_keys       key_hash (sha256), display_prefix, scope (read|draft|publish), last_used_at, revoked_at
        ├─< accounts         platform, display_name, credentials (sealed, AAD = id), remote_id, brand, needs_reconnect_at
+       ├─< brands           name (unique per user), default_first_comment
        ├─< oauth_states     state_hash (sha256), platform, verifier (sealed, AAD = hash), client
        ├─< media            object_key, content_type, size_bytes, verified_at
-       └─< posts            text, first_comment, scheduled_at, idempotency_key + request_hash
+       └─< posts            text, first_comment, brand → brands (user_id, name), scheduled_at,
+              │                 idempotency_key + request_hash
               ├─< post_media    (post_id, position) → media
               └─< post_targets  account_id → accounts (SET NULL), platform, status,
                                 last_error, remote_id, remote_url, published_at,
@@ -95,6 +97,15 @@ users ─┬─< api_tokens       token_hash (sha256), last_used_at   (users.app
 - `accounts.brand` is a label for the product an account posts for (BRAND-001). Clients filter
   the composer by it. It is not a tenant: every query is still scoped by `user_id` alone, and
   reconnecting an account keeps its brand.
+- `brands` holds what a brand carries of its own (BRAND-002): its default first comment. A row is
+  made the first time the name is put on an account, and names are exact ("Aaru" is not "aaru").
+  `posts.brand` is the brand a post was written under; its key includes `user_id`, so a post
+  cannot name another user's brand, and a rename in `brands` would follow into posts.
+  `accounts.brand` has no key to the table, so the release before it can still write labels; a label without
+  a record gets one when it is listed or posted under.
+  Rows are never deleted on their own: `ListBrands` returns only those an account or a post
+  carries. The default is filled in by the clients, where the person sees it; the server never
+  adds it to a post.
 - `accounts.remote_id` is the platform's id for what was connected (a LinkedIn member), unique
   per user and platform. Connecting it again replaces the credentials of the same row, so its
   post history stays attached; that is how an expired OAuth token is renewed. NULL for Discord.
@@ -383,11 +394,13 @@ spec because auth wraps every spec route, and it holds nothing secret.
 | `GET /v1/accounts` | Connected accounts (never credentials). `needs_reconnect` is true once the platform has refused the account's credentials: the worker marks the account, fails what is queued for it without asking again, and `POST /v1/posts` refuses it. Connecting the account again clears it |
 | `POST /v1/accounts/discord` | Connect a webhook; 400 if Discord does not recognise it |
 | `POST /v1/accounts/{platform}/connect` | Start an OAuth connect: `{client}` → `{authorize_url}`; 404 if the platform does not connect by OAuth here |
-| `PATCH /v1/accounts/{id}` | Set or clear the account's brand: `{brand}`, trimmed, at most 40 characters, empty clears it |
+| `PATCH /v1/accounts/{id}` | Set or clear the account's brand: `{brand}`, trimmed, at most 40 characters, empty clears it. A new name makes a brand |
+| `GET /v1/brands` | The brands an account or a post carries, with their defaults |
+| `PATCH /v1/brands/{id}` | Set or clear what a post's first comment starts as under the brand: `{default_first_comment}`, trimmed, at most 5000 characters |
 | `DELETE /v1/accounts/{id}` | Disconnect; queued targets for it fail as "disconnected" |
 | `POST /v1/media` | Reserve an upload, get a presigned PUT |
-| `GET /v1/posts?limit=` | Newest first, with targets and media ids |
-| `POST /v1/posts` | Validate, store and queue; 422 with every issue. `Idempotency-Key` makes retries safe. `assisted: ["whatsapp", "reddit"]` adds one handoff target each. `options` carries, per account id, what the platform's rules list under `options` (OPT-001) |
+| `GET /v1/posts?limit=&brand=` | Newest first, with targets and media ids; with `brand`, only those written under it |
+| `POST /v1/posts` | Validate, store and queue; 422 with every issue. `Idempotency-Key` makes retries safe. `assisted: ["whatsapp", "reddit"]` adds one handoff target each. `options` carries, per account id, what the platform's rules list under `options` (OPT-001). `brand` files the post under one of the user's brands; an unknown name is a 422 |
 | `GET /v1/posts/{id}` | One post with per-target status |
 | `PATCH /v1/posts/{id}` | Moves an unsent post: `{scheduled_at}`, a past time meaning now. 409 unless every target is still `pending`. The targets are replaced (new ids) and queued for the new time; the jobs for the old ones find nothing to send and stop |
 | `DELETE /v1/posts/{id}` | Cancels an unsent post and removes it; 409 unless every target is still `pending`. Its queued jobs stop when they find no target, and the sweep removes its uploads. Nothing is deleted from a platform |

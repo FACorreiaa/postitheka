@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Account } from "./api";
-import { ALL_BRANDS, brandsOf, matchesBrand, resolveFilter } from "./brands";
+import { ALL_BRANDS, brandsOf, commentUnder, filedUnder, matchesBrand, resolveFilter } from "./brands";
 
 function account(id: string, brand?: string): Account {
   return {
@@ -34,5 +34,38 @@ describe("brands", () => {
       kind: "brand",
       brand: "Aaru",
     });
+  });
+});
+
+describe("a brand's default first comment (BRAND-002)", () => {
+  const khepri = { kind: "brand", brand: "Khepri" } as const;
+  const list = [
+    { id: "1", name: "Khepri", default_first_comment: "#khepri" },
+    { id: "2", name: "Norviq" },
+  ];
+
+  it("fills in while the person has written none", () => {
+    expect(commentUnder(null, khepri, list)).toBe("#khepri");
+  });
+
+  it("never replaces what was written, or a comment cleared on purpose", () => {
+    expect(commentUnder("#mine", khepri, list)).toBe("#mine");
+    expect(commentUnder("", khepri, list)).toBe("");
+  });
+
+  it("is empty for a brand without one, under All, and before the brands load", () => {
+    expect(commentUnder(null, { kind: "brand", brand: "Norviq" }, list)).toBe("");
+    expect(commentUnder(null, ALL_BRANDS, list)).toBe("");
+    expect(commentUnder(null, khepri, [])).toBe("");
+  });
+});
+
+describe("filedUnder", () => {
+  it("shows every post under All, and only the brand's own under a brand", () => {
+    expect(filedUnder({}, ALL_BRANDS)).toBe(true);
+    expect(filedUnder({ brand: "Khepri" }, ALL_BRANDS)).toBe(true);
+    expect(filedUnder({ brand: "Khepri" }, { kind: "brand", brand: "Khepri" })).toBe(true);
+    expect(filedUnder({ brand: "khepri" }, { kind: "brand", brand: "Khepri" })).toBe(false);
+    expect(filedUnder({}, { kind: "brand", brand: "Khepri" })).toBe(false);
   });
 });

@@ -15,8 +15,19 @@ struct SentView: View {
                 if let error = model.loadError {
                     Text(error).foregroundStyle(.red).brandRow()
                 }
+                if !model.brands.isEmpty {
+                    Picker("Brand", selection: Binding(
+                        get: { model.sentBrand },
+                        set: { brand in Task { await model.showSent(brand) } }
+                    )) {
+                        Text("All").tag(BrandFilter.all)
+                        ForEach(model.brands, id: \.id) { Text($0.name).tag(BrandFilter.brand($0.name)) }
+                    }
+                    .tint(.accentColor)
+                    .brandRow()
+                }
                 ForEach(model.posts, id: \.id) { post in
-                    PostRow(post: post).brandRow()
+                    PostRow(post: post, showsBrand: model.sentBrand == .all).brandRow()
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             // Only while nothing has gone out; the server refuses otherwise.
                             if post.isUnsent {
@@ -29,7 +40,9 @@ struct SentView: View {
             }
             .brandBackdrop()
             .overlay {
-                if model.posts.isEmpty {
+                if !model.sentLoaded {
+                    if model.loadError == nil { ProgressView() }
+                } else if model.posts.isEmpty {
                     ContentUnavailableView {
                         VStack(spacing: 16) {
                             Image("Mascot")
@@ -37,7 +50,7 @@ struct SentView: View {
                                 .scaledToFit()
                                 .frame(height: 136)
                                 .accessibilityHidden(true)
-                            Text("Nothing sent yet")
+                            Text(model.sentBrand.name.map { "Nothing written under \($0) yet" } ?? "Nothing sent yet")
                         }
                     } description: {
                         Text("Posts you publish show up here with each destination's outcome.")
@@ -128,6 +141,8 @@ private struct RescheduleSheet: View {
 
 private struct PostRow: View {
     let post: Post
+    /// Under All only: elsewhere every post has the same one.
+    let showsBrand: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -135,6 +150,9 @@ private struct PostRow: View {
                 Text(post.text).lineLimit(4)
             }
             HStack(spacing: 4) {
+                if showsBrand, let brand = post.brand {
+                    Text(brand).foregroundStyle(Color.accentColor)
+                }
                 if !post.media_ids.isEmpty {
                     Label("\(post.media_ids.count)", systemImage: "photo")
                 }

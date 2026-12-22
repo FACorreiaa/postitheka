@@ -106,6 +106,42 @@ UPDATE accounts SET brand = $3
 WHERE id = $1 AND user_id = $2
 RETURNING id, user_id, platform, display_name, created_at, brand, needs_reconnect_at;
 
+-- Finds or makes the brand: one named on a second account is the same brand.
+-- name: EnsureBrand :exec
+INSERT INTO brands (user_id, name) VALUES ($1, $2)
+ON CONFLICT (user_id, name) DO NOTHING;
+
+-- Makes the records missing for labels already on accounts. The release before
+-- brands had records writes the label alone, during a deploy or a rollback.
+-- name: EnsureAccountBrands :exec
+INSERT INTO brands (user_id, name)
+SELECT DISTINCT a.user_id, a.brand::text FROM accounts a
+WHERE a.user_id = $1 AND a.brand IS NOT NULL
+ON CONFLICT (user_id, name) DO NOTHING;
+
+-- Only brands in use. One that was mistyped and corrected keeps its row, with
+-- its defaults if it had any, and is offered again only once something
+-- carries it.
+-- name: ListBrands :many
+SELECT b.* FROM brands b
+WHERE b.user_id = $1
+  AND (EXISTS (SELECT 1 FROM accounts a WHERE a.user_id = b.user_id AND a.brand = b.name)
+    OR EXISTS (SELECT 1 FROM posts p WHERE p.user_id = b.user_id AND p.brand = b.name))
+ORDER BY lower(b.name), b.name;
+
+-- A label on an account counts before its record exists; see EnsureAccountBrands.
+-- name: BrandExists :one
+SELECT EXISTS (
+    SELECT 1 FROM brands b WHERE b.user_id = sqlc.arg(user_id) AND b.name = sqlc.arg(name)::text
+    UNION ALL
+    SELECT 1 FROM accounts a WHERE a.user_id = sqlc.arg(user_id) AND a.brand = sqlc.arg(name)::text
+);
+
+-- name: SetBrandDefaults :one
+UPDATE brands SET default_first_comment = $3
+WHERE id = $1 AND user_id = $2
+RETURNING *;
+
 -- name: DeleteAccount :execrows
 DELETE FROM accounts WHERE id = $1 AND user_id = $2;
 
@@ -143,8 +179,8 @@ WHERE m.id = ANY(sqlc.arg(ids)::uuid[])
 RETURNING m.object_key;
 
 -- name: CreatePost :one
-INSERT INTO posts (user_id, text, first_comment, scheduled_at, idempotency_key, request_hash)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO posts (user_id, text, first_comment, scheduled_at, idempotency_key, request_hash, brand)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING *;
 
 -- name: AddPostMedia :exec
@@ -212,6 +248,12 @@ SELECT * FROM posts WHERE user_id = $1 AND idempotency_key = $2;
 -- name: ListPosts :many
 SELECT * FROM posts
 WHERE user_id = $1
+ORDER BY created_at DESC
+LIMIT $2;
+
+-- name: ListPostsByBrand :many
+SELECT * FROM posts
+WHERE user_id = $1 AND brand = sqlc.arg(brand)::text
 ORDER BY created_at DESC
 LIMIT $2;
 

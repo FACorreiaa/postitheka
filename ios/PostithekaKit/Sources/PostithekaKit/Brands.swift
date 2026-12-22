@@ -22,6 +22,19 @@ extension BrandFilter {
         }
     }
 
+    /// Whether Sent shows a post: every one, or those written under one brand.
+    public func files(_ post: Post) -> Bool {
+        switch self {
+        case .all: true
+        case .brand(let name): post.brand == name
+        }
+    }
+
+    /// The brand's name, or nil for every brand.
+    public var name: String? {
+        if case .brand(let name) = self { name } else { nil }
+    }
+
     /// The filter to show, given the one last chosen. A brand no account
     /// carries any more (renamed, or its last account disconnected) falls back
     /// to every account, so the composer is never left showing nothing.

@@ -43,7 +43,19 @@ public struct Handoff: Identifiable, Sendable {
 public final class Composer {
     public var text = ""
     /// Posted under the post once it is out (POST-002): hashtags and links.
-    public var firstComment = ""
+    /// The brand's default (BRAND-002) until the person writes one. A comment
+    /// they cleared stays cleared, so the default never comes back into a post
+    /// on its own. Same rules as the web app's `commentUnder`.
+    public var firstComment: String {
+        get { typedComment ?? defaultComment }
+        // A text field writes its value back when it gains focus, which is
+        // not typing: the default would then follow the person to another brand.
+        set { if newValue != firstComment { typedComment = newValue } }
+    }
+    private var typedComment: String?
+    private var defaultComment: String {
+        brandRecords.first { $0.name == brand.name }?.default_first_comment ?? ""
+    }
     public private(set) var attachments: [Attachment] = []
     public var selected: Set<String> = []
     public var scheduledAt: Date?
@@ -63,6 +75,8 @@ public final class Composer {
     public private(set) var busy = false
 
     public var accounts: [Account] = []
+    /// The brands' records, for their defaults.
+    public var brandRecords: [BrandRecord] = []
     public var rules: [Platform: Rules] = [:]
 
     private let api: API
@@ -82,7 +96,10 @@ public final class Composer {
     }
 
     /// The brand last picked. Read `brand` for the one in effect.
-    public var brandChoice: BrandFilter = .all
+    public var brandChoice: BrandFilter = .all {
+        // An emptied field was cleared for the last brand, not for this one.
+        didSet { if brandChoice != oldValue, typedComment == "" { typedComment = nil } }
+    }
     public var brand: BrandFilter { brandChoice.resolved(for: accounts) }
 
     /// The accounts on screen: every one, or the chosen brand's.
@@ -188,7 +205,7 @@ public final class Composer {
         let key = idempotencyKey(mediaIDs: mediaIDs, accountIDs: accountIDs + assisted.map(\.rawValue), options: options)
         do {
             switch try await api.publish(
-                text: text, firstComment: firstComment, mediaIDs: mediaIDs, accountIDs: accountIDs, options: options, assisted: assisted,
+                text: text, firstComment: firstComment, brand: brand.name, mediaIDs: mediaIDs, accountIDs: accountIDs, options: options, assisted: assisted,
                 scheduledAt: scheduledAt,
                 idempotencyKey: key
             ) {
@@ -200,7 +217,7 @@ public final class Composer {
                     .map { Handoff(id: $0.id, platform: $0.platform, text: text, files: files) }
                 handTo = []
                 text = ""
-                firstComment = ""
+                typedComment = nil
                 attachments = []
                 self.options = [:]
                 scheduledAt = nil
@@ -244,7 +261,7 @@ public final class Composer {
         // post must give the same signature.
         let set = options.sorted { $0.key < $1.key }
             .flatMap { account, values in values.sorted { $0.key < $1.key }.map { "\(account)\u{1}\($0.key)\u{1}\($0.value)" } }
-        let signature = [text, firstComment, mediaIDs.joined(separator: ","), accountIDs.joined(separator: ","),
+        let signature = [text, firstComment, brand.name ?? "", mediaIDs.joined(separator: ","), accountIDs.joined(separator: ","),
                          scheduledAt.map { String($0.timeIntervalSince1970) } ?? "", set.joined(separator: "\u{2}")].joined(separator: "\u{0}")
         if let attempt, attempt.signature == signature { return attempt.key }
         let key = UUID().uuidString

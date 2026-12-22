@@ -769,7 +769,7 @@ func TestUsersAreIsolated(t *testing.T) {
 	if _, err := e.svc.GetPost(ctx, bob, view.Post.ID); !errors.Is(err, service.ErrNotFound) {
 		t.Errorf("bob read alice's post: %v", err)
 	}
-	if posts, _ := e.svc.ListPosts(ctx, bob, 20); len(posts) != 0 {
+	if posts, _ := e.svc.ListPosts(ctx, bob, "", 20); len(posts) != 0 {
 		t.Errorf("bob lists %d posts", len(posts))
 	}
 	if accts, _ := e.svc.ListAccounts(ctx, bob); len(accts) != 0 {
@@ -797,8 +797,11 @@ func TestDeletingAUserRemovesEverything(t *testing.T) {
 	alice := e.user(t, "alice@example.com")
 	acct := e.account(t, alice)
 	img := e.upload(t, alice, "image/png", []byte("PNG"))
+	if _, err := e.svc.SetAccountBrand(ctx, alice, acct, "Khepri"); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := e.svc.CreatePost(ctx, alice, service.CreatePostInput{
-		Text: "bye", MediaIDs: []uuid.UUID{img}, AccountIDs: []uuid.UUID{acct},
+		Text: "bye", MediaIDs: []uuid.UUID{img}, AccountIDs: []uuid.UUID{acct}, Brand: "Khepri",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -812,7 +815,7 @@ func TestDeletingAUserRemovesEverything(t *testing.T) {
 	var left int
 	_ = e.pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM posts) + (SELECT count(*) FROM media)
 		+ (SELECT count(*) FROM accounts) + (SELECT count(*) FROM post_targets)
-		+ (SELECT count(*) FROM agent_keys)`).Scan(&left)
+		+ (SELECT count(*) FROM agent_keys) + (SELECT count(*) FROM brands)`).Scan(&left)
 	if left != 0 {
 		t.Fatalf("%d rows survived their user", left)
 	}

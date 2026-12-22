@@ -121,7 +121,8 @@ paths:
       description: >
         Sets or clears the account's brand: a label for the product this
         account posts for, so a client can show one product's accounts at a
-        time. It groups accounts and nothing else; posting is unaffected.
+        time. It groups accounts and nothing else; posting is unaffected. A
+        name not used before makes a new brand (GET /v1/brands).
       parameters:
         - $ref: "#/components/parameters/AccountId"
       requestBody:
@@ -150,6 +151,58 @@ paths:
       responses:
         "204":
           description: Disconnected
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/brands:
+    get:
+      operationId: listBrands
+      description: >
+        The user's brands that an account or a post carries, by name. A brand
+        is made by naming it on an account (PATCH /v1/accounts/{accountId}).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Brand"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/brands/{brandId}:
+    patch:
+      operationId: updateBrand
+      description: >
+        Sets or clears what a post written under the brand starts with. The
+        client fills it in for the person to see and change; the server never
+        adds it to a post.
+      parameters:
+        - name: brandId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBrandRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brand"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -194,6 +247,13 @@ paths:
             minimum: 1
             maximum: 100
             default: 20
+        - name: brand
+          in: query
+          description: >
+            Only the posts written under this brand, by its exact name. A name
+            that is no brand matches no posts.
+          schema:
+            type: string
       responses:
         "200":
           description: Newest first
@@ -707,6 +767,31 @@ components:
           description: >
             Surrounding space is trimmed. An empty string clears the brand.
 
+    Brand:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        default_first_comment:
+          type: string
+          description: >
+            What a new post's first comment starts as when it is written under
+            this brand. Absent when the brand has none.
+
+    UpdateBrandRequest:
+      type: object
+      required: [default_first_comment]
+      properties:
+        default_first_comment:
+          type: string
+          maxLength: 5000
+          description: >
+            Surrounding space is trimmed. An empty string clears it.
+
     ReschedulePostRequest:
       type: object
       required: [scheduled_at]
@@ -838,6 +923,12 @@ components:
             post is out: hashtags and links that would crowd the post itself.
             Only destinations whose rules have a max_comment_length get it;
             the others publish the post alone. Blank is the same as none.
+        brand:
+          type: string
+          description: >
+            The brand the post is written under, by its exact name; it must be
+            one of the user's. It files the post and nothing else: the accounts
+            need not carry it. Blank is the same as none.
         media_ids:
           type: array
           items:
@@ -884,6 +975,9 @@ components:
         first_comment:
           type: string
           description: Absent when the post has none.
+        brand:
+          type: string
+          description: The brand it was written under. Absent when there was none.
         media_ids:
           type: array
           items:

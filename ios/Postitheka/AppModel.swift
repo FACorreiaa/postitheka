@@ -20,7 +20,13 @@ final class AppModel {
     private(set) var signedIn: Bool
     private(set) var platforms: [PlatformInfo] = []
     private(set) var accounts: [Account] = []
+    /// What Sent shows: `sentBrand`'s posts, filtered by the server.
     private(set) var posts: [Post] = []
+    private(set) var sentBrand: BrandFilter = .all
+    /// False from choosing a brand until its posts arrive: an empty list is not yet an answer.
+    private(set) var sentLoaded = true
+    /// The brands in use, with their defaults (BRAND-002).
+    private(set) var brands: [BrandRecord] = []
     private(set) var loadError: String?
     /// Said once, on the sign-in screen the person lands on after deleting their account (AUTH-003).
     private(set) var accountDeleted = false
@@ -79,6 +85,10 @@ final class AppModel {
         platforms = []
         accounts = []
         posts = []
+        sentBrand = .all
+        sentLoaded = true
+        brands = []
+        composer.brandRecords = []
     }
 
     /// Deletes the person's Postitheka account and everything in it, then signs out. Returns what
@@ -100,8 +110,11 @@ final class AppModel {
         let loaded = await run {
             async let platforms = api.platforms()
             async let accounts = api.accounts()
-            async let posts = api.posts()
-            (self.platforms, self.accounts, self.posts) = try await (platforms, accounts, posts)
+            let shown = sentBrand
+            async let posts = api.posts(under: shown)
+            let loaded = try await (platforms, accounts, posts)
+            (self.platforms, self.accounts) = (loaded.0, loaded.1)
+            if shown == sentBrand { (self.posts, sentLoaded) = (loaded.2, true) }
             composer.accounts = self.accounts
             firstRun.observe(accounts: self.accounts)
             composer.rules = Dictionary(uniqueKeysWithValues: self.platforms.map { ($0.platform, $0.rules) })
@@ -109,14 +122,58 @@ final class AppModel {
         // Without a list the tabs show, as before the first run: it is only ever shown for a list
         // the server returned empty. Not after a 401: that signed out, and the next person waits.
         if !loaded && signedIn { firstRun.observeFailure() }
+        if loaded { await refreshBrands() }
     }
 
     func refreshPosts() async {
-        await run { posts = try await api.posts() }
+        await run {
+            let shown = sentBrand
+            let loaded = try await api.posts(under: shown)
+            // An answer for a brand no longer on screen is not this one's.
+            if shown == sentBrand { (posts, sentLoaded) = (loaded, true) }
+        }
+    }
+
+    /// Shows one brand's posts in Sent, or every one.
+    func showSent(_ brand: BrandFilter) async {
+        guard brand != sentBrand else { return }
+        sentBrand = brand
+        posts = []
+        sentLoaded = false
+        await refreshPosts()
+    }
+
+    /// Apart from `refresh`, and quiet: without the records a brand still
+    /// filters, and only its default is missing.
+    private func refreshBrands() async {
+        guard let loaded = try? await api.brands(), signedIn else { return }
+        brands = loaded
+        composer.brandRecords = loaded
+        // The chosen brand can go with the last account and post that carried it.
+        if let name = sentBrand.name, !loaded.contains(where: { $0.name == name }) { await showSent(.all) }
+    }
+
+    /// Sets what a post's first comment starts as under a brand. Returns what
+    /// to tell the user when it was not saved.
+    func setDefaultFirstComment(_ brand: BrandRecord, to comment: String) async -> String? {
+        do {
+            let updated = try await api.setDefaultFirstComment(brandID: brand.id, to: comment)
+            if let i = brands.firstIndex(where: { $0.id == updated.id }) { brands[i] = updated }
+            composer.brandRecords = brands
+            return nil
+        } catch {
+            if error == .unauthorized { signOut() }
+            return error.localizedDescription
+        }
     }
 
     func published(_ post: Post) {
-        posts.insert(post, at: 0)
+        if sentBrand.files(post) {
+            posts.insert(post, at: 0)
+        } else {
+            // Never hidden from the person who just sent it.
+            Task { await showSent(.all) }
+        }
         reviewPrompter.recordSuccess()
         // A local flag, not posts.isEmpty: posts made on the web are in that list too.
         reviewPrompter.recordMilestone(once: "firstPost")
@@ -187,6 +244,7 @@ final class AppModel {
             let updated = try await api.setBrand(accountID: account.id, brand: brand)
             if let i = accounts.firstIndex(where: { $0.id == updated.id }) { accounts[i] = updated }
             composer.accounts = accounts
+            await refreshBrands()
             return nil
         } catch {
             if error == .unauthorized { signOut() }
@@ -201,6 +259,7 @@ final class AppModel {
             composer.accounts = accounts
             firstRun.observe(accounts: accounts)
             composer.selected.remove(account.id)
+            await refreshBrands()
         }
     }
 
@@ -220,6 +279,9 @@ final class AppModel {
             loadError = nil
             return true
         } catch {
+            // Given up on by the view that asked, such as Sent's polling when nothing is pending
+            // any more. The server did nothing wrong, and nobody is waiting for the answer.
+            if Task.isCancelled { return false }
             let error = error as? APIError ?? .unreachable
             if error == .unauthorized { signOut() } else { loadError = error.localizedDescription }
             return false

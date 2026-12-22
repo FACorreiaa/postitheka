@@ -1,9 +1,12 @@
-import { type Ref, useState } from "react";
-import { type Account, api, messageOf, type PlatformInfo } from "./api";
+import { lazy, type Ref, Suspense, useState } from "react";
+import { type Account, api, type Brand, messageOf, type PlatformInfo } from "./api";
 import { brandsOf } from "./brands";
 import { ConnectOptions, useOAuthConnect } from "./Connect";
 import { DeleteAccount } from "./DeleteAccount";
 import { platformNames } from "./rules";
+
+// Its own chunk: only someone who uses brands needs it, and the entry has a size budget.
+const BrandDefaults = lazy(() => import("./BrandDefaults"));
 
 /** What came back from a platform's consent page, read from the URL. */
 export interface ConnectOutcome {
@@ -14,13 +17,14 @@ export interface ConnectOutcome {
 interface Props {
   ref: Ref<HTMLDialogElement>;
   accounts: Account[];
+  brands: Brand[];
   platforms: PlatformInfo[];
   outcome: ConnectOutcome | null;
   onChanged: () => Promise<void>;
   onDeleted: () => void;
 }
 
-export function Accounts({ ref, accounts, platforms, outcome, onChanged, onDeleted }: Props) {
+export function Accounts({ ref, accounts, brands, platforms, outcome, onChanged, onDeleted }: Props) {
   const [error, setError] = useState("");
   // Reconnect leaves for the platform's page, as connecting does.
   const reconnect = useOAuthConnect();
@@ -112,6 +116,11 @@ export function Accounts({ ref, accounts, platforms, outcome, onChanged, onDelet
       </datalist>
       {accounts.length > 0 && (
         <p className="help">A brand groups the accounts of one product, so the composer can show them alone.</p>
+      )}
+      {brands.length > 0 && (
+        <Suspense fallback={null}>
+          <BrandDefaults brands={brands} onChanged={onChanged} />
+        </Suspense>
       )}
 
       {outcome && (
