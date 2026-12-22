@@ -8,3 +8,14 @@ useDefault = true
 [[allowlists]]
 description = "Vendored Go modules"
 paths = ['''^vendor/''']
+
+# The generated server embeds api/openapi.yaml, compressed and base64-encoded, as lines of a
+# string slice. It changes entirely with every spec edit, and now and then a line looks like a
+# key. Only those lines are skipped: whole lines of base64 in that one file.
+[[allowlists]]
+description = "The compressed OpenAPI spec in the generated server"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^internal/httpapi/api\.gen\.go$''']
+# (?m): a match can run over two lines, and gitleaks then tests both as one string.
+regexes = ['''(?m)^\t"[A-Za-z0-9+/=]{60,}",$''']
