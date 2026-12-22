@@ -281,6 +281,26 @@ public struct API: Sendable {
         }
     }
 
+    /// Shown when a deletion ended without an answer that says whether it worked.
+    static let deletionNotConfirmed = APIError.message(
+        "The server did not confirm the deletion, so your account may still be here. Check your connection and try again."
+    )
+
+    /// Deletes the signed-in user and everything they own (AUTH-003). Returning means they are gone.
+    public func deleteUser() async throws(APIError) {
+        let out: Operations.deleteUser.Output
+        do {
+            out = try await client.deleteUser()
+        } catch {
+            throw Self.deletionNotConfirmed
+        }
+        switch out {
+        // Refused: this token went with the user, so an earlier try got through and its answer was lost.
+        case .noContent, .unauthorized: return
+        case .undocumented: throw Self.deletionNotConfirmed
+        }
+    }
+
     // MARK: - Plumbing
 
     /// Only a transport failure is "unreachable". A response that arrived but

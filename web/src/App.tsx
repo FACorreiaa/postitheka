@@ -24,6 +24,8 @@ function Logo() {
 
 export function App() {
   const [token, setToken] = useState(readToken);
+  // Said once, on the sign-in page the person lands on after deleting their account (AUTH-003).
+  const [deleted, setDeleted] = useState(false);
 
   const signOut = useCallback(() => {
     writeToken(null);
@@ -35,17 +37,27 @@ export function App() {
   if (!token) {
     return (
       <SignIn
+        deleted={deleted}
         onSignIn={(t) => {
+          setDeleted(false);
           writeToken(t);
           setToken(t);
         }}
       />
     );
   }
-  return <Workspace onSignOut={signOut} />;
+  return (
+    <Workspace
+      onSignOut={signOut}
+      onDeleted={() => {
+        setDeleted(true);
+        signOut();
+      }}
+    />
+  );
 }
 
-function SignIn({ onSignIn }: { onSignIn: (token: string) => void }) {
+function SignIn({ deleted, onSignIn }: { deleted: boolean; onSignIn: (token: string) => void }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
 
@@ -56,6 +68,11 @@ function SignIn({ onSignIn }: { onSignIn: (token: string) => void }) {
           <Logo />
         </h1>
         <p className="lede">Write once. Publish everywhere.</p>
+        {deleted && (
+          <p className="notice" role="status">
+            Your account and everything in it is deleted.
+          </p>
+        )}
         <ProviderSignIn onSignIn={onSignIn} />
         <form
           onSubmit={async (e) => {
@@ -106,7 +123,7 @@ function SignIn({ onSignIn }: { onSignIn: (token: string) => void }) {
   );
 }
 
-function Workspace({ onSignOut }: { onSignOut: () => void }) {
+function Workspace({ onSignOut, onDeleted }: { onSignOut: () => void; onDeleted: () => void }) {
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [platforms, setPlatforms] = useState<PlatformInfo[]>([]);
   const [posts, setPosts] = useState<Post[] | null>(null);
@@ -252,6 +269,7 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
         platforms={platforms}
         outcome={outcome}
         onChanged={loadAccounts}
+        onDeleted={onDeleted}
       />
       {settingsOpen && (
         <Suspense fallback={null}>

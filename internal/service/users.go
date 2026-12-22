@@ -200,6 +200,10 @@ func hashToken(token string) []byte {
 	return sum[:]
 }
 
+// ErrUploadsRemain is a deletion that removed the user but could not empty their uploads a
+// second time. Calling again does nothing: the user is gone. The error names the prefix to empty.
+var ErrUploadsRemain = errors.New("the user is deleted, but some of their uploads may remain")
+
 // DeleteUserByEmail deletes the user with that email address. See DeleteUser.
 func (s *Service) DeleteUserByEmail(ctx context.Context, email string) (uuid.UUID, int, error) {
 	user, err := s.q.GetUserByEmail(ctx, strings.ToLower(strings.TrimSpace(email)))
@@ -244,7 +248,7 @@ func (s *Service) DeleteUser(ctx context.Context, userID uuid.UUID) (int, error)
 	if err != nil {
 		// The user is gone; only these objects are left, and the prefix is
 		// the one thing that still identifies them.
-		return objects + late, fmt.Errorf("delete user: the user is deleted, but objects under %s may remain: %w", prefix, err)
+		return objects + late, fmt.Errorf("delete user: %w under %s: %w", ErrUploadsRemain, prefix, err)
 	}
 	return objects + late, nil
 }

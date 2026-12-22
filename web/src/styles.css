@@ -1102,6 +1102,24 @@ section.connect {
   border-bottom: 1px solid var(--rule);
 }
 
+/* Last in the dialog, under the connect forms, so the rule goes above it. */
+section.own-account {
+  justify-items: start;
+  margin: 1.5rem 0 0;
+  padding: 1.25rem 0 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 0;
+}
+
+.own-account > .quiet {
+  margin-left: -0.6rem;
+}
+
+.destructive {
+  border-color: var(--cancel);
+  color: var(--cancel);
+}
+
 .connect-buttons {
   display: flex;
   flex-wrap: wrap;

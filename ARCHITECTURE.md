@@ -329,9 +329,14 @@ Checked dates matter: re-check a platform's docs before building it.
 A deleted user's objects go with the user (MED-002): `Service.DeleteUser` empties
 `uploads/{user id}/` before deleting the row, so a failure leaves the user in place to try
 again, and once more after it, for an upload that landed in between. It works by key prefix, so
-an object with no media row is removed too. Only the operator can run it for now
-(`server user delete EMAIL`); there is no route. Not handled: an upload URL issued before the
-deletion stays valid for its 30 minutes, and a file sent to it afterwards has no owner.
+an object with no media row is removed too. A signed-in person runs it with `DELETE /v1/user`
+(AUTH-003), the operator with `server user delete EMAIL` for someone who asks by email. The route
+does not use the request's context: a closed tab would stop between the uploads and the rows. If
+only the second pass over the bucket fails, the user is already gone, so the route answers 204 and
+logs the prefix left to empty (`service.ErrUploadsRemain`). Not handled: an upload URL issued before the
+deletion stays valid for its 30 minutes, and a file sent to it afterwards has no owner. Nor do database backups forget the user: the
+infra repo's nightly dump is kept 30 days, and the first of each month is copied to `pg-monthly`
+and kept 180 days (owner, 2026-12-22). The privacy page states both, so change them together.
 
 ## Auth
 
@@ -362,7 +367,7 @@ person to tell keys apart. A person makes, lists and revokes them with their API
 (`/v1/agent-keys`). Each door refuses the other's prefix before any lookup, so an agent key never
 opens the API and an API token never opens the MCP endpoint. A key's `scope` is the most it may
 do and is chosen when it is made; `publish` is never a default. Revoking sets `revoked_at`, and
-the lookup (`UseAgentKey`, which also records `last_used_at`) matches only keys without one. A .p8 key comes in only with in-app account deletion, to revoke Apple's token.
+the lookup (`UseAgentKey`, which also records `last_used_at`) matches only keys without one. A .p8 key comes in only to revoke Apple's token when an account is deleted (AUTH-004), which is not built.
 
 ## API
 
@@ -390,6 +395,7 @@ spec because auth wraps every spec route, and it holds nothing secret.
 | `GET /v1/agent-keys` | The user's keys for AI assistants, revoked ones included; never the key itself |
 | `POST /v1/agent-keys` | Make one: `{name, scope}` → `{key, agent_key}`; the key is shown once |
 | `DELETE /v1/agent-keys/{id}` | Revoke at once; 404 if not the user's or already revoked |
+| `DELETE /v1/user` | Deletes the signed-in user and everything they own, their tokens included. No undo; nothing is deleted from a platform |
 | `POST /v1/targets/{id}/retry` | Sends a failed target again: back to `pending` and a new job in one transaction. 409 unless it is `failed` with its account still connected (an assisted target is sent again from the phone). The client warns first when `interrupted` says the post may be live |
 
 Errors are `{message}`; validation errors are `{message, issues: [{account_id?, platform?,

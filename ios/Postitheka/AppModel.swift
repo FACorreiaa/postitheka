@@ -22,9 +22,11 @@ final class AppModel {
     private(set) var accounts: [Account] = []
     private(set) var posts: [Post] = []
     private(set) var loadError: String?
+    /// Said once, on the sign-in screen the person lands on after deleting their account (AUTH-003).
+    private(set) var accountDeleted = false
 
     let api: API
-    let composer: Composer
+    private(set) var composer: Composer
     /// When to ask for an App Store rating; a post the server accepted counts.
     let reviewPrompter = ReviewPrompter()
     /// The first run instead of the tabs while there is no account (ONB-001).
@@ -46,6 +48,7 @@ final class AppModel {
         do {
             _ = try await api.platforms()
             signedIn = true
+            accountDeleted = false
             return nil
         } catch {
             tokens.write(nil)
@@ -62,6 +65,7 @@ final class AppModel {
             let session = try await ProviderSignIn.exchange(provider, baseURL: baseURL, idToken: idToken, nonce: nonce)
             tokens.write(session.token)
             signedIn = true
+            accountDeleted = false
             return nil
         } catch {
             return error.localizedDescription
@@ -75,6 +79,21 @@ final class AppModel {
         platforms = []
         accounts = []
         posts = []
+    }
+
+    /// Deletes the person's Postitheka account and everything in it, then signs out. Returns what
+    /// went wrong.
+    func deleteAccount() async -> String? {
+        do {
+            try await api.deleteUser()
+        } catch {
+            return error.localizedDescription
+        }
+        // A draft is theirs too, and would otherwise wait for whoever signs in next.
+        composer = Composer(api: api)
+        accountDeleted = true
+        signOut()
+        return nil
     }
 
     func refresh() async {
