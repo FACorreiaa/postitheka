@@ -134,7 +134,7 @@ apps, and lists the decisions still open. Its recommendations are not decisions.
 | --- | --- | --- | --- |
 | **P0 · Foundations** | 6/6 | **Met** | Nothing |
 | **P1 · First stranger** | 4/12 (2 built, unverified) | Not met | No stranger yet; one post from production, the owner's (2026-12-22) |
-| **P2 · Platforms** | 0/17 (13 built, unverified; RDT-001 dropped; BRAND-002 and POST-002 open) | Not met | Needs P1 deployed; X needs credits; Meta and TikTok need review; Spaces not built; first comment built for Discord, Threads, Instagram and Facebook |
+| **P2 · Platforms** | 0/17 (14 built, unverified; RDT-001 dropped; POST-002 open) | Not met | Needs P1 deployed; X needs credits; Meta and TikTok need review; Spaces built, not deployed; first comment built for Discord, Threads, Instagram and Facebook |
 | **P3 · iOS** | 1/6 (2 built, unverified) | Not met | IOS-002 needs AUTH-001; nothing tested on a device |
 
 Strangers who have published a post: **0**.
@@ -170,8 +170,8 @@ Strangers who have published a post: **0**.
 | ACC-001 | Built, unverified | `migrations/20261114150000_account_needs_reconnect.sql`, `publisher.Reconnect`, `needs_reconnect` on Account; `TestRefusedCredentialsMarkTheAccount` (a 401 marks only that account, a rejected post does not, queued targets fail without a request, a new post is refused at the door), revoked refresh in `TestTokenRefresh`, reconnect clears it in `TestOAuthConnect`; web stamp and Accounts looked at in a browser at desktop and 375 px with seeded accounts; iOS kit test | Never against a real platform: which answers mean dead credentials is read from each platform's docs. Marks after the first refusal; nothing warns before a token expires. iOS views built, not looked at on a simulator. Web Reconnect button seen, not pressed (it leaves for the platform) |
 | POST-001 | Built, unverified | `PATCH` and `DELETE /v1/posts/{id}`; `TestCancelPostRemovesAnUnsentPost`, `TestReschedulePostMovesAnUnsentPost` (the old job posts nothing, the new one posts once), `TestAPostThatStartedSendingCannotBeCancelledOrMoved`; web Sent checked in a browser at desktop and 375 px against a local server with seeded posts; iOS kit `APITests` | iOS swipe actions and the reschedule sheet built, not looked at on a simulator. Not run against a job firing at the same moment outside a test |
 | POST-002 | Built for Discord, Threads, Instagram and Facebook, unverified | `migrations/20261118120000_first_comment.sql`, `publisher.Commenter`, `jobs.CommentWorker`, `discord.Comment`, `threads.Comment`, `instagram.Comment`, `facebook.Comment`; `TestCommentIsAReplyToThePost`, `TestACommentWithoutAClearAnswerIsNotSentAgain` (Threads), `TestCommentGoesUnderThePost`, `TestCommentOutcomes` (Instagram, Facebook), `TestValidateChecksTheFirstComment` (length and links); `TestFirstCommentFollowsThePublishedPost`, `TestAFailedCommentNeverSendsThePostAgain`, `TestAnInterruptedCommentIsNotSentAgain`, `TestATooLongCommentIsRefusedAtTheDoor`, `TestFirstCommentEndToEnd` (real River client), `TestCommentInAForumGoesIntoThePostsThread`, `TestEveryPlatformThatTakesACommentCanSendOne`; web composer and Sent looked at in a browser at desktop and 375 px with seeded posts; kit `ComposerTests`; iOS composer seen on a simulator | Never posted to a real Discord channel or forum, nor to Meta (no Meta app secrets in production yet). Threads, Instagram and Facebook are stub-tested only: each needs its new permission on the Meta app and a connect that grants it; a Facebook comment under a video is unproven. LinkedIn and X each need one real test call first. iOS Sent line not seen on a simulator (it shut down mid-check). WhatsApp and Reddit handoffs carry the post only |
-| BRAND-001 | Built, unverified | `migrations/20261114120000_account_brand.sql`, `PATCH /v1/accounts/{id}`; `TestAccountBrand`; web `brands.test.ts`, kit `BrandsTests`; web looked at in a browser at desktop and 375 px against a local server | iOS built and kit-tested, not looked at in a simulator |
-| BRAND-002 | Open | | Name and storage are OPEN (owner) |
+| BRAND-001 | Built, unverified | `migrations/20261114120000_account_brand.sql`, `PATCH /v1/accounts/{id}`; `TestAccountBrand`; web `brands.test.ts`, kit `BrandsTests`; web looked at in a browser at desktop and 375 px against a local server; `BrandsTests` UI test: a brand set from the swipe action, the composer filtered by it, seen on a simulator 2026-12-22 | Not used with a real connected account |
+| BRAND-002 | Built, unverified | `migrations/20261222200000_brands.sql` (backfill run against labelled accounts by hand), `GET /v1/brands`, `PATCH /v1/brands/{id}`, `brand` on `POST` and `GET /v1/posts`; `internal/service/brands_test.go`, `TestBrandsOverTheAPI`; web `brands.test.ts`, looked at in a browser at desktop and 375 px against a local server; kit `BrandsTests`, UI test `BrandsTests` on a simulator (default filled in, the post under its brand only in Sent) | Not deployed. No post with a default first comment has reached a real platform |
 | LI-001 | Built, unverified | `internal/publisher/linkedin`; `linkedin_test.go` (connect, text, escaping, one and several images, chunked video with processing, error classes, off-host upload URL); local server offers it with placeholder app values | Needs the owner's LinkedIn app to post for real; video limits partly from an ads section of the docs |
 | DSC-001 | Built, unverified | `internal/publisher/discord`: a refusal with Discord's error 220001 is answered by sending the message again with `thread_name`; `TestPublishToAForumChannelNamesTheThread`, `TestPublishMediaToAForumChannelSendsTheFilesAgain`, `TestANormalChannelGetsNoThreadName`, `TestOtherRefusalsAreNotSentAgain`, `TestThreadName` | Never posted to a real forum channel: the error code and the 100-character name limit are from Discord's docs. A forum that requires a tag still fails (40067), with Discord's message |
 | META-001 | Open | | Owner |
@@ -444,13 +444,16 @@ accounts and filters the composer by brand; this takes the label from accounts t
   later hashtags or a link.
 - Still a label, not a tenant: no sharing, no members ("Teams and shared accounts" stays deferred).
 
-**OPEN:** the name. The owner calls these Spaces; the code, API and screens say brand. The rule
-in `~/.claude/CLAUDE.md` holds renames until 10 strangers have used the current version, so the
+The owner calls these Spaces; the code, API and screens say brand. The rule in
+`~/.claude/CLAUDE.md` holds renames until 10 strangers have used the current version, so the
 screens keep "brand" until then unless the owner decides otherwise.
 
-**OPEN:** whether a brand becomes its own record (a table with defaults) or stays free text on
-accounts with defaults keyed by the text. Defaults need somewhere to live, which points to a
-record; decide before the migration.
+Decided by the owner 2026-12-22: a brand is its own record, a table holding its name and its
+default first comment.
+
+Not part of this: renaming a brand (typing a new name on an account makes a new brand, and its
+earlier posts stay under the old one), and an AI assistant filing a post under a brand (MCP shows
+a post's brand but does not set one).
 
 **Done when:** a post written under a brand shows only under that brand in Sent on web and iOS,
 and a brand's default first comment is filled in when composing under it (tests and a browser

@@ -294,6 +294,56 @@ extension Components {
                 case brand
             }
         }
+        /// - Remark: Generated from `#/components/schemas/Brand`.
+        public struct Brand: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Brand/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Brand/name`.
+            public var name: Swift.String
+            /// What a new post's first comment starts as when it is written under this brand. Absent when the brand has none.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/Brand/default_first_comment`.
+            public var default_first_comment: Swift.String?
+            /// Creates a new `Brand`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - name:
+            ///   - default_first_comment: What a new post's first comment starts as when it is written under this brand. Absent when the brand has none.
+            public init(
+                id: Swift.String,
+                name: Swift.String,
+                default_first_comment: Swift.String? = nil
+            ) {
+                self.id = id
+                self.name = name
+                self.default_first_comment = default_first_comment
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case name
+                case default_first_comment
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/UpdateBrandRequest`.
+        public struct UpdateBrandRequest: Codable, Hashable, Sendable {
+            /// Surrounding space is trimmed. An empty string clears it.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdateBrandRequest/default_first_comment`.
+            public var default_first_comment: Swift.String
+            /// Creates a new `UpdateBrandRequest`.
+            ///
+            /// - Parameters:
+            ///   - default_first_comment: Surrounding space is trimmed. An empty string clears it.
+            public init(default_first_comment: Swift.String) {
+                self.default_first_comment = default_first_comment
+            }
+            public enum CodingKeys: String, CodingKey {
+                case default_first_comment
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/ReschedulePostRequest`.
         public struct ReschedulePostRequest: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ReschedulePostRequest/scheduled_at`.
@@ -587,6 +637,11 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/CreatePostRequest/first_comment`.
             public var first_comment: Swift.String?
+            /// The brand the post is written under, by its exact name; it must be one of the user's. It files the post and nothing else: the accounts need not carry it. Blank is the same as none.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/CreatePostRequest/brand`.
+            public var brand: Swift.String?
             /// In display order.
             ///
             /// - Remark: Generated from `#/components/schemas/CreatePostRequest/media_ids`.
@@ -608,6 +663,7 @@ extension Components {
             ///   - options: Options per destination, keyed by account id. Each account must also be in account_ids, and each key must be one its platform's rules list. An empty value is the same as leaving the key out.
             ///   - text:
             ///   - first_comment: Posted under the post, as a reply from the same account, once the post is out: hashtags and links that would crowd the post itself. Only destinations whose rules have a max_comment_length get it; the others publish the post alone. Blank is the same as none.
+            ///   - brand: The brand the post is written under, by its exact name; it must be one of the user's. It files the post and nothing else: the accounts need not carry it. Blank is the same as none.
             ///   - media_ids: In display order.
             ///   - account_ids:
             ///   - assisted: Platforms the client will hand the post to itself (WhatsApp and Reddit, from iOS). Each gets a target in handing_off and no publish job; the client reports the outcome with POST /v1/targets/{targetId}/handoff. Not allowed with a future scheduled_at: a handoff happens now, on the device.
@@ -616,6 +672,7 @@ extension Components {
                 options: Components.Schemas.CreatePostRequest.optionsPayload? = nil,
                 text: Swift.String? = nil,
                 first_comment: Swift.String? = nil,
+                brand: Swift.String? = nil,
                 media_ids: [Swift.String]? = nil,
                 account_ids: [Swift.String],
                 assisted: [Components.Schemas.Platform]? = nil,
@@ -624,6 +681,7 @@ extension Components {
                 self.options = options
                 self.text = text
                 self.first_comment = first_comment
+                self.brand = brand
                 self.media_ids = media_ids
                 self.account_ids = account_ids
                 self.assisted = assisted
@@ -633,6 +691,7 @@ extension Components {
                 case options
                 case text
                 case first_comment
+                case brand
                 case media_ids
                 case account_ids
                 case assisted
@@ -666,6 +725,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Post/first_comment`.
             public var first_comment: Swift.String?
+            /// The brand it was written under. Absent when there was none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Post/brand`.
+            public var brand: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Post/media_ids`.
             public var media_ids: [Swift.String]
             /// - Remark: Generated from `#/components/schemas/Post/scheduled_at`.
@@ -680,6 +743,7 @@ extension Components {
             ///   - id:
             ///   - text:
             ///   - first_comment: Absent when the post has none.
+            ///   - brand: The brand it was written under. Absent when there was none.
             ///   - media_ids:
             ///   - scheduled_at:
             ///   - created_at:
@@ -688,6 +752,7 @@ extension Components {
                 id: Swift.String,
                 text: Swift.String,
                 first_comment: Swift.String? = nil,
+                brand: Swift.String? = nil,
                 media_ids: [Swift.String],
                 scheduled_at: Foundation.Date,
                 created_at: Foundation.Date,
@@ -696,6 +761,7 @@ extension Components {
                 self.id = id
                 self.text = text
                 self.first_comment = first_comment
+                self.brand = brand
                 self.media_ids = media_ids
                 self.scheduled_at = scheduled_at
                 self.created_at = created_at
@@ -705,6 +771,7 @@ extension Components {
                 case id
                 case text
                 case first_comment
+                case brand
                 case media_ids
                 case scheduled_at
                 case created_at

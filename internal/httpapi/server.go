@@ -187,6 +187,32 @@ func (s *Server) UpdateAccount(ctx context.Context, req UpdateAccountRequestObje
 	return UpdateAccount200JSONResponse(toAccount(acct)), nil
 }
 
+func (s *Server) ListBrands(ctx context.Context, _ ListBrandsRequestObject) (ListBrandsResponseObject, error) {
+	brands, err := s.svc.ListBrands(ctx, userID(ctx))
+	if err != nil {
+		return nil, err
+	}
+	out := ListBrands200JSONResponse{}
+	for _, b := range brands {
+		out = append(out, toBrand(b))
+	}
+	return out, nil
+}
+
+func (s *Server) UpdateBrand(ctx context.Context, req UpdateBrandRequestObject) (UpdateBrandResponseObject, error) {
+	brand, err := s.svc.SetBrandDefaults(ctx, userID(ctx), req.BrandId, req.Body.DefaultFirstComment)
+	if msg, ok := badRequest(err); ok {
+		return UpdateBrand400JSONResponse{BadRequestJSONResponse{Message: msg}}, nil
+	}
+	if errors.Is(err, service.ErrNotFound) {
+		return UpdateBrand404JSONResponse{NotFoundJSONResponse{Message: "no such brand"}}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return UpdateBrand200JSONResponse(toBrand(brand)), nil
+}
+
 func (s *Server) DeleteAccount(ctx context.Context, req DeleteAccountRequestObject) (DeleteAccountResponseObject, error) {
 	err := s.svc.DeleteAccount(ctx, userID(ctx), req.AccountId)
 	if errors.Is(err, service.ErrNotFound) {
@@ -252,7 +278,7 @@ func (s *Server) ListPosts(ctx context.Context, req ListPostsRequestObject) (Lis
 	if req.Params.Limit != nil {
 		limit = min(max(*req.Params.Limit, 1), 100)
 	}
-	views, err := s.svc.ListPosts(ctx, userID(ctx), limit)
+	views, err := s.svc.ListPosts(ctx, userID(ctx), strings.TrimSpace(orEmpty(req.Params.Brand)), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -281,6 +307,7 @@ func (s *Server) CreatePost(ctx context.Context, req CreatePostRequestObject) (C
 	if req.Body.FirstComment != nil {
 		in.FirstComment = *req.Body.FirstComment
 	}
+	in.Brand = orEmpty(req.Body.Brand)
 	if req.Body.MediaIds != nil {
 		in.MediaIDs = *req.Body.MediaIds
 	}
@@ -404,11 +431,16 @@ func toAccount(a service.Account) Account {
 	return out
 }
 
+func toBrand(b db.Brand) Brand {
+	return Brand{Id: b.ID, Name: b.Name, DefaultFirstComment: b.DefaultFirstComment}
+}
+
 func toPost(v service.PostView) Post {
 	p := Post{
 		Id:           v.Post.ID,
 		Text:         v.Post.Text,
 		FirstComment: v.Post.FirstComment,
+		Brand:        v.Post.Brand,
 		MediaIds:     v.MediaIDs,
 		ScheduledAt:  v.Post.ScheduledAt,
 		CreatedAt:    v.Post.CreatedAt,
@@ -466,6 +498,13 @@ func textCounting(m publisher.TextCounting) RulesTextCounting {
 		return XWeighted
 	}
 	return CodePoints
+}
+
+func orEmpty(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 func orZero(n *int) int {

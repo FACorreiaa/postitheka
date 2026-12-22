@@ -84,8 +84,42 @@ export interface paths {
         delete: operations["deleteAccount"];
         options?: never;
         head?: never;
-        /** @description Sets or clears the account's brand: a label for the product this account posts for, so a client can show one product's accounts at a time. It groups accounts and nothing else; posting is unaffected. */
+        /** @description Sets or clears the account's brand: a label for the product this account posts for, so a client can show one product's accounts at a time. It groups accounts and nothing else; posting is unaffected. A name not used before makes a new brand (GET /v1/brands). */
         patch: operations["updateAccount"];
+        trace?: never;
+    };
+    "/v1/brands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The user's brands that an account or a post carries, by name. A brand is made by naming it on an account (PATCH /v1/accounts/{accountId}). */
+        get: operations["listBrands"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/brands/{brandId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Sets or clears what a post written under the brand starts with. The client fills it in for the person to see and change; the server never adds it to a post. */
+        patch: operations["updateBrand"];
         trace?: never;
     };
     "/v1/media": {
@@ -315,6 +349,17 @@ export interface components {
             /** @description Surrounding space is trimmed. An empty string clears the brand. */
             brand: string;
         };
+        Brand: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description What a new post's first comment starts as when it is written under this brand. Absent when the brand has none. */
+            default_first_comment?: string;
+        };
+        UpdateBrandRequest: {
+            /** @description Surrounding space is trimmed. An empty string clears it. */
+            default_first_comment: string;
+        };
         ReschedulePostRequest: {
             /** Format: date-time */
             scheduled_at: string;
@@ -384,6 +429,8 @@ export interface components {
             text?: string;
             /** @description Posted under the post, as a reply from the same account, once the post is out: hashtags and links that would crowd the post itself. Only destinations whose rules have a max_comment_length get it; the others publish the post alone. Blank is the same as none. */
             first_comment?: string;
+            /** @description The brand the post is written under, by its exact name; it must be one of the user's. It files the post and nothing else: the accounts need not carry it. Blank is the same as none. */
+            brand?: string;
             /** @description In display order. */
             media_ids?: string[];
             account_ids: string[];
@@ -405,6 +452,8 @@ export interface components {
             text: string;
             /** @description Absent when the post has none. */
             first_comment?: string;
+            /** @description The brand it was written under. Absent when there was none. */
+            brand?: string;
             media_ids: string[];
             /** Format: date-time */
             scheduled_at: string;
@@ -696,6 +745,56 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    listBrands: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Brand"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    updateBrand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brandId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBrandRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Brand"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     createUpload: {
         parameters: {
             query?: never;
@@ -727,6 +826,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                /** @description Only the posts written under this brand, by its exact name. A name that is no brand matches no posts. */
+                brand?: string;
             };
             header?: never;
             path?: never;

@@ -129,6 +129,30 @@ public struct API: Sendable {
         }
     }
 
+    /// The brands that an account or a post carries, with their defaults.
+    public func brands() async throws(APIError) -> [BrandRecord] {
+        let out = try await call { try await client.listBrands() }
+        switch out {
+        case .ok(let r): return try body { try r.body.json }
+        case .unauthorized: throw .unauthorized
+        case .undocumented(let code, _): throw Self.unexpected(code)
+        }
+    }
+
+    /// Sets what a post's first comment starts as under a brand; empty clears it.
+    public func setDefaultFirstComment(brandID: String, to comment: String) async throws(APIError) -> BrandRecord {
+        let out = try await call {
+            try await client.updateBrand(path: .init(brandId: brandID), body: .json(.init(default_first_comment: comment)))
+        }
+        switch out {
+        case .ok(let r): return try body { try r.body.json }
+        case .badRequest(let r): throw .message(try body { try r.body.json.message })
+        case .notFound(let r): throw .message(try body { try r.body.json.message })
+        case .unauthorized: throw .unauthorized
+        case .undocumented(let code, _): throw Self.unexpected(code)
+        }
+    }
+
     public func disconnect(accountID: String) async throws(APIError) {
         let out = try await call { try await client.deleteAccount(path: .init(accountId: accountID)) }
         switch out {
@@ -159,7 +183,7 @@ public struct API: Sendable {
     /// Creates the post. `idempotencyKey` makes a retry safe: the same key
     /// with the same post returns the post the first call created.
     public func publish(
-        text: String, firstComment: String = "", mediaIDs: [String], accountIDs: [String], options: [String: [String: String]] = [:],
+        text: String, firstComment: String = "", brand: String? = nil, mediaIDs: [String], accountIDs: [String], options: [String: [String: String]] = [:],
         assisted: [Platform] = [], scheduledAt: Date?,
         idempotencyKey: String
     ) async throws(APIError) -> PublishOutcome {
@@ -171,6 +195,7 @@ public struct API: Sendable {
                     text: text,
                     // Blank is none; the server trims it as well.
                     first_comment: firstComment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : firstComment,
+                    brand: brand,
                     media_ids: mediaIDs, account_ids: accountIDs,
                     assisted: assisted.isEmpty ? nil : assisted, scheduled_at: scheduledAt
                 ))
@@ -202,8 +227,9 @@ public struct API: Sendable {
         }
     }
 
-    public func posts(limit: Int = 20) async throws(APIError) -> [Post] {
-        let out = try await call { try await client.listPosts(query: .init(limit: limit)) }
+    /// The server filters, so a brand posted to rarely still shows its posts.
+    public func posts(limit: Int = 20, under brand: BrandFilter = .all) async throws(APIError) -> [Post] {
+        let out = try await call { try await client.listPosts(query: .init(limit: limit, brand: brand.name)) }
         switch out {
         case .ok(let r): return try body { try r.body.json }
         case .unauthorized: throw .unauthorized

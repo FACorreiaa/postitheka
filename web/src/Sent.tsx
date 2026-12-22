@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { type Account, api, messageOf, type Post, type Target } from "./api";
 import mascot from "./assets/mascot-256.webp";
+import { BrandChips } from "./BrandChips";
+import type { BrandFilter } from "./brands";
 import { platformNames } from "./rules";
 
 const time = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
@@ -10,11 +12,18 @@ const full = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle
 export function Sent({
   posts,
   accounts,
+  brands,
+  shown,
+  onShow,
   onChanged,
   onRemoved,
 }: {
   posts: Post[] | null;
   accounts: Account[];
+  /** The brands to filter by, and the one chosen (BRAND-002). `posts` is already filtered. */
+  brands: string[];
+  shown: BrandFilter;
+  onShow: (next: BrandFilter) => void;
   /** A post came back changed (a target sent again, or the post moved). */
   onChanged: (post: Post) => void;
   /** A post was cancelled before it was sent. */
@@ -25,8 +34,11 @@ export function Sent({
   return (
     <section className="sent" aria-labelledby="sent-h">
       <h2 id="sent-h">Sent</h2>
+      <BrandChips label="Brand of sent posts" names={brands} shown={shown} onShow={onShow} />
       {posts === null ? (
         <p className="help">Loading…</p>
+      ) : posts.length === 0 && shown.kind === "brand" ? (
+        <p className="help">Nothing written under {shown.brand} yet.</p>
       ) : posts.length === 0 ? (
         <div className="sent-empty">
           <img src={mascot} alt="" width={285} height={256} />
@@ -38,6 +50,7 @@ export function Sent({
             <li key={p.id} className="letter">
               <p className="excerpt">{p.text || <em>Media only</em>}</p>
               <p className="meta">
+                {p.brand && shown.kind === "all" && `${p.brand}, `}
                 {p.media_ids.length > 0 && `${p.media_ids.length} ${p.media_ids.length === 1 ? "file" : "files"}, `}
                 {new Date(p.scheduled_at) > new Date()
                   ? `scheduled for ${full.format(new Date(p.scheduled_at))}`

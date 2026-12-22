@@ -157,6 +157,7 @@ task build                          # web build, then one binary with the web ap
 | **Publisher** | The code that knows one platform: its `Rules`, how to connect, how to publish. |
 | **Rules** | A platform's limits: text length, media count, size and types. |
 | **First comment** | Text posted under the post once it is out, from the same account: hashtags and links (POST-002). One per post; each target whose platform takes one has its own `comment_status`, sent by its own job. |
+| **Brand** | The product a post or an account is for, by name (BRAND-001, BRAND-002). Holds the first comment its posts start with. A label, not a tenant. The owner calls these Spaces; screens and code say brand. |
 | **Option** | A line of text set for one target, listed by the platform's `Rules`: a Discord forum post's title. |
 | **Media** | An uploaded file. Reserved first, uploaded by the client, verified against storage on first use. |
 | **Direct publish** | The server posts through the platform's API. |
@@ -182,6 +183,10 @@ for its author, and gets no postmark.
   fall back to the system's grey.
 - **`app.screenshot()` leaves out the keyboard.** The area under it comes out black in a UI test's
   screenshot; use `XCUIScreen.main.screenshot()` to see what a person sees.
+- **A cancelled SwiftUI task still makes its next call.** `try? await Task.sleep` returns at once
+  when the view drops the task, and the request after it fails as cancelled, which `API.call`
+  reports as an unreadable answer. `AppModel.run` ignores errors once `Task.isCancelled`; keep that
+  in any new polling.
 - **Browser uploads need bucket CORS** (`PUT`, `Content-Type`, the app's origin). Locally the
   server sets it on boot; for R2 it is infrastructure. A missing rule fails silently at preflight.
 - **oapi-codegen's chi server has no per-operation security hook.** Auth wraps every spec route,

@@ -6,6 +6,8 @@ public typealias Platform = Components.Schemas.Platform
 public typealias PlatformInfo = Components.Schemas.PlatformInfo
 public typealias Account = Components.Schemas.Account
 public typealias Post = Components.Schemas.Post
+/// A brand with its defaults. Not `Brand`: the app has a type of that name for its colours.
+public typealias BrandRecord = Components.Schemas.Brand
 public typealias Target = Components.Schemas.Target
 public typealias Issue = Components.Schemas.Issue
 public typealias Upload = Components.Schemas.Upload

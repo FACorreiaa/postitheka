@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Accounts, type ConnectOutcome } from "./Accounts";
-import { type Account, api, messageOf, type PlatformInfo, type Post, readToken, setUnauthorizedHandler, writeToken } from "./api";
+import { type Account, api, type Brand, messageOf, type PlatformInfo, type Post, readToken, setUnauthorizedHandler, writeToken } from "./api";
 import lockup from "./assets/lockup-horizontal-on-dark.svg";
+import { ALL_BRANDS, type BrandFilter, filedUnder } from "./brands";
 import { Mascot3D } from "./components/Mascot3D";
 import { Composer } from "./Composer";
 import { type DraftLink, parseDraftLink } from "./draft-link";
@@ -127,6 +128,11 @@ function Workspace({ onSignOut, onDeleted }: { onSignOut: () => void; onDeleted:
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [platforms, setPlatforms] = useState<PlatformInfo[]>([]);
   const [posts, setPosts] = useState<Post[] | null>(null);
+  const [brands, setBrands] = useState<Brand[]>([]);
+  // Which brand's posts Sent holds (BRAND-002). The server filters, so a brand posted to rarely
+  // still shows its posts. The ref tells an answer for the last choice from one for this.
+  const [sentBrand, setSentBrand] = useState<BrandFilter>(ALL_BRANDS);
+  const wanted = useRef<BrandFilter>(ALL_BRANDS);
   const [loadError, setLoadError] = useState("");
   // ONB-001: the first run, derived from the accounts list; only "skipped" is kept on the device.
   const [eligible, setEligible] = useState<Eligibility>(null);
@@ -158,16 +164,42 @@ function Workspace({ onSignOut, onDeleted }: { onSignOut: () => void; onDeleted:
   }, []);
 
   const loadPosts = useCallback(async () => {
-    const { data } = await api.GET("/v1/posts", { params: { query: { limit: 30 } } });
-    if (data) setPosts(data);
+    const filter = wanted.current;
+    const brand = filter.kind === "brand" ? filter.brand : undefined;
+    const { data } = await api.GET("/v1/posts", { params: { query: { limit: 30, brand } } });
+    if (data && wanted.current === filter) setPosts(data);
   }, []);
+
+  const showSent = useCallback(
+    (next: BrandFilter) => {
+      wanted.current = next;
+      setSentBrand(next);
+      setPosts(null);
+      void loadPosts();
+    },
+    [loadPosts],
+  );
+
+  const loadBrands = useCallback(async () => {
+    const { data } = await api.GET("/v1/brands");
+    if (!data) return;
+    setBrands(data);
+    // The chosen brand can go with the last account and post that carried it.
+    const filter = wanted.current;
+    if (filter.kind === "brand" && !data.some((b) => b.name === filter.brand)) showSent(ALL_BRANDS);
+  }, [showSent]);
+
+  // A brand is made by naming it on an account, so the two are read together.
+  const accountsChanged = useCallback(async () => {
+    await Promise.all([loadAccounts(), loadBrands()]);
+  }, [loadAccounts, loadBrands]);
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- the first fetch; state is set after the await
-    void loadAccounts();
+    void accountsChanged();
     void loadPosts();
     void api.GET("/v1/platforms").then(({ data }) => data && setPlatforms(data));
-  }, [loadAccounts, loadPosts]);
+  }, [accountsChanged, loadPosts]);
 
   // Poll only while something is still on its way. A finished history has
   // nothing to refresh, and an idle tab should not keep the server busy.
@@ -247,17 +279,25 @@ function Workspace({ onSignOut, onDeleted }: { onSignOut: () => void; onDeleted:
         <Composer
           initial={draft}
           accounts={accounts}
+          brands={brands}
           platforms={platforms}
           onConnect={() => accountsDialog.current?.showModal()}
           onFirstRun={() => {
             setEligible(true);
             skipFirstRun(false);
           }}
-          onPublished={(post) => setPosts((prev) => [post, ...(prev ?? [])])}
+          onPublished={(post) => {
+            // Never hidden from the person who just sent it.
+            if (filedUnder(post, sentBrand)) setPosts((prev) => [post, ...(prev ?? [])]);
+            else showSent(ALL_BRANDS);
+          }}
         />
         <Sent
           posts={posts}
           accounts={accounts ?? []}
+          brands={brands.map((b) => b.name)}
+          shown={sentBrand}
+          onShow={showSent}
           onChanged={(post) => setPosts((prev) => prev?.map((p) => (p.id === post.id ? post : p)) ?? prev)}
           onRemoved={(id) => setPosts((prev) => prev?.filter((p) => p.id !== id) ?? prev)}
         />
@@ -266,9 +306,10 @@ function Workspace({ onSignOut, onDeleted }: { onSignOut: () => void; onDeleted:
       <Accounts
         ref={accountsDialog}
         accounts={accounts ?? []}
+        brands={brands}
         platforms={platforms}
         outcome={outcome}
-        onChanged={loadAccounts}
+        onChanged={accountsChanged}
         onDeleted={onDeleted}
       />
       {settingsOpen && (

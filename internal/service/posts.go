@@ -27,8 +27,11 @@ type CreatePostInput struct {
 	// FirstComment goes under the post once it is out (POST-002), on every
 	// destination whose platform takes one. Blank is none.
 	FirstComment string
-	MediaIDs     []uuid.UUID
-	AccountIDs   []uuid.UUID
+	// Brand files the post under one of the user's brands (BRAND-002). Blank
+	// is none. The accounts need not carry it.
+	Brand      string
+	MediaIDs   []uuid.UUID
+	AccountIDs []uuid.UUID
 	// Options are what the author set per destination, by account. Every
 	// account here must also be in AccountIDs.
 	Options map[uuid.UUID]map[string]string
@@ -107,6 +110,12 @@ func (s *Service) CreatePost(ctx context.Context, userID uuid.UUID, in CreatePos
 	defer func() { _ = tx.Rollback(ctx) }()
 	qtx := s.q.WithTx(tx)
 
+	if checked.brand != "" {
+		// Usually there already; a label the release before wrote has no record.
+		if err := qtx.EnsureBrand(ctx, db.EnsureBrandParams{UserID: userID, Name: checked.brand}); err != nil {
+			return PostView{}, fmt.Errorf("make brand: %w", err)
+		}
+	}
 	row, err := qtx.CreatePost(ctx, db.CreatePostParams{
 		UserID:         userID,
 		Text:           in.Text,
@@ -114,6 +123,7 @@ func (s *Service) CreatePost(ctx context.Context, userID uuid.UUID, in CreatePos
 		ScheduledAt:    scheduledAt,
 		IdempotencyKey: in.IdempotencyKey,
 		RequestHash:    hash,
+		Brand:          nilIfBlank(checked.brand),
 	})
 	if isIdempotencyConflict(err) {
 		// A concurrent request with the same key committed first; this
@@ -175,6 +185,7 @@ type checkedPost struct {
 	accounts []db.GetAccountsByIDsRow
 	options  map[uuid.UUID]map[string]string
 	comment  string
+	brand    string
 	assisted []string
 }
 
@@ -232,6 +243,17 @@ func (s *Service) validatePost(ctx context.Context, userID uuid.UUID, in CreateP
 
 	comment := strings.TrimSpace(in.FirstComment)
 
+	brand := strings.TrimSpace(in.Brand)
+	if brand != "" {
+		ok, err := s.q.BrandExists(ctx, db.BrandExistsParams{UserID: userID, Name: brand})
+		if err != nil {
+			return checkedPost{}, err
+		}
+		if !ok {
+			addIssue(Issue{Field: "brand", Message: "you have no brand called " + brand})
+		}
+	}
+
 	options := cleanOptions(in.Options)
 	for id := range options {
 		if !slices.Contains(accountIDs, id) {
@@ -264,7 +286,7 @@ func (s *Service) validatePost(ctx context.Context, userID uuid.UUID, in CreateP
 	if len(issues) > 0 {
 		return checkedPost{}, &ValidationError{Issues: issues}
 	}
-	return checkedPost{accounts: accounts, options: options, comment: comment, assisted: assisted}, nil
+	return checkedPost{accounts: accounts, options: options, comment: comment, brand: brand, assisted: assisted}, nil
 }
 
 // replay returns the post created earlier with this key, if there is one. A key
@@ -358,7 +380,9 @@ func requestHash(in CreatePostInput) []byte {
 		// omitempty keeps the digest of a post without options what it was
 		// before options existed, so a retry across that deploy still matches.
 		Options map[uuid.UUID]map[string]string `json:"options,omitempty"`
-	}{in.Text, strings.TrimSpace(in.FirstComment), in.MediaIDs, in.AccountIDs, in.Assisted, scheduledAt, cleanOptions(in.Options)})
+		// omitempty for the same reason.
+		Brand string `json:"brand,omitempty"`
+	}{in.Text, strings.TrimSpace(in.FirstComment), in.MediaIDs, in.AccountIDs, in.Assisted, scheduledAt, cleanOptions(in.Options), strings.TrimSpace(in.Brand)})
 	sum := sha256.Sum256(b)
 	return sum[:]
 }
@@ -446,8 +470,17 @@ func (s *Service) GetPost(ctx context.Context, userID, postID uuid.UUID) (PostVi
 	return views[0], nil
 }
 
-func (s *Service) ListPosts(ctx context.Context, userID uuid.UUID, limit int) ([]PostView, error) {
-	rows, err := s.q.ListPosts(ctx, db.ListPostsParams{UserID: userID, Limit: int32(limit)})
+// ListPosts is the user's newest posts: every one, or with a brand only those
+// written under it. The limit counts after the brand, so a brand posted to
+// rarely still shows its posts.
+func (s *Service) ListPosts(ctx context.Context, userID uuid.UUID, brand string, limit int) ([]PostView, error) {
+	var rows []db.Post
+	var err error
+	if brand == "" {
+		rows, err = s.q.ListPosts(ctx, db.ListPostsParams{UserID: userID, Limit: int32(limit)})
+	} else {
+		rows, err = s.q.ListPostsByBrand(ctx, db.ListPostsByBrandParams{UserID: userID, Limit: int32(limit), Brand: brand})
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -44,6 +44,14 @@ type ApiToken struct {
 	LastUsedAt pgtype.Timestamptz
 }
 
+type Brand struct {
+	ID                  uuid.UUID
+	UserID              uuid.UUID
+	Name                string
+	DefaultFirstComment *string
+	CreatedAt           time.Time
+}
+
 type Medium struct {
 	ID          uuid.UUID
 	UserID      uuid.UUID
@@ -75,6 +83,7 @@ type Post struct {
 	IdempotencyKey *string
 	RequestHash    []byte
 	FirstComment   *string
+	Brand          *string
 }
 
 type PostMedium struct {

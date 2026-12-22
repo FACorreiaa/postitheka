@@ -131,6 +131,7 @@ type postOut struct {
 	ID           string      `json:"id"`
 	Text         string      `json:"text"`
 	FirstComment string      `json:"first_comment,omitempty"`
+	Brand        string      `json:"brand,omitempty" jsonschema:"the brand the user wrote it under, if any"`
 	MediaIDs     []string    `json:"media_ids"`
 	ScheduledAt  time.Time   `json:"scheduled_at"`
 	CreatedAt    time.Time   `json:"created_at"`
@@ -194,7 +195,7 @@ func (t *tools) registerRead(s *mcp.Server) {
 		if in.Limit != 0 {
 			limit = min(max(in.Limit, 1), maxPostLimit)
 		}
-		views, err := t.svc.ListPosts(ctx, c.UserID, limit)
+		views, err := t.svc.ListPosts(ctx, c.UserID, "", limit)
 		if err != nil {
 			return nil, postsOut{}, err
 		}
@@ -480,6 +481,7 @@ func toPost(v service.PostView) postOut {
 		ID:           v.Post.ID.String(),
 		Text:         v.Post.Text,
 		FirstComment: deref(v.Post.FirstComment),
+		Brand:        deref(v.Post.Brand),
 		MediaIDs:     []string{},
 		ScheduledAt:  v.Post.ScheduledAt,
 		CreatedAt:    v.Post.CreatedAt,

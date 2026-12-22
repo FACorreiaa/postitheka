@@ -32,7 +32,7 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/accounts/{platform}/connect`.
     /// - Remark: Generated from `#/paths//v1/accounts/{platform}/connect/post(startConnect)`.
     func startConnect(_ input: Operations.startConnect.Input) async throws -> Operations.startConnect.Output
-    /// Sets or clears the account's brand: a label for the product this account posts for, so a client can show one product's accounts at a time. It groups accounts and nothing else; posting is unaffected.
+    /// Sets or clears the account's brand: a label for the product this account posts for, so a client can show one product's accounts at a time. It groups accounts and nothing else; posting is unaffected. A name not used before makes a new brand (GET /v1/brands).
     ///
     ///
     /// - Remark: HTTP `PATCH /v1/accounts/{accountId}`.
@@ -41,6 +41,18 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/accounts/{accountId}`.
     /// - Remark: Generated from `#/paths//v1/accounts/{accountId}/delete(deleteAccount)`.
     func deleteAccount(_ input: Operations.deleteAccount.Input) async throws -> Operations.deleteAccount.Output
+    /// The user's brands that an account or a post carries, by name. A brand is made by naming it on an account (PATCH /v1/accounts/{accountId}).
+    ///
+    ///
+    /// - Remark: HTTP `GET /v1/brands`.
+    /// - Remark: Generated from `#/paths//v1/brands/get(listBrands)`.
+    func listBrands(_ input: Operations.listBrands.Input) async throws -> Operations.listBrands.Output
+    /// Sets or clears what a post written under the brand starts with. The client fills it in for the person to see and change; the server never adds it to a post.
+    ///
+    ///
+    /// - Remark: HTTP `PATCH /v1/brands/{brandId}`.
+    /// - Remark: Generated from `#/paths//v1/brands/{brandId}/patch(updateBrand)`.
+    func updateBrand(_ input: Operations.updateBrand.Input) async throws -> Operations.updateBrand.Output
     /// Reserves a media id and returns a short-lived URL to PUT the file to. The file goes straight to object storage, never through this API. Send the same Content-Type with the PUT as declared here; the upload is checked against both when the media is first attached to a post.
     ///
     ///
@@ -155,7 +167,7 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Sets or clears the account's brand: a label for the product this account posts for, so a client can show one product's accounts at a time. It groups accounts and nothing else; posting is unaffected.
+    /// Sets or clears the account's brand: a label for the product this account posts for, so a client can show one product's accounts at a time. It groups accounts and nothing else; posting is unaffected. A name not used before makes a new brand (GET /v1/brands).
     ///
     ///
     /// - Remark: HTTP `PATCH /v1/accounts/{accountId}`.
@@ -180,6 +192,30 @@ extension APIProtocol {
         try await deleteAccount(Operations.deleteAccount.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// The user's brands that an account or a post carries, by name. A brand is made by naming it on an account (PATCH /v1/accounts/{accountId}).
+    ///
+    ///
+    /// - Remark: HTTP `GET /v1/brands`.
+    /// - Remark: Generated from `#/paths//v1/brands/get(listBrands)`.
+    public func listBrands(headers: Operations.listBrands.Input.Headers = .init()) async throws -> Operations.listBrands.Output {
+        try await listBrands(Operations.listBrands.Input(headers: headers))
+    }
+    /// Sets or clears what a post written under the brand starts with. The client fills it in for the person to see and change; the server never adds it to a post.
+    ///
+    ///
+    /// - Remark: HTTP `PATCH /v1/brands/{brandId}`.
+    /// - Remark: Generated from `#/paths//v1/brands/{brandId}/patch(updateBrand)`.
+    public func updateBrand(
+        path: Operations.updateBrand.Input.Path,
+        headers: Operations.updateBrand.Input.Headers = .init(),
+        body: Operations.updateBrand.Input.Body
+    ) async throws -> Operations.updateBrand.Output {
+        try await updateBrand(Operations.updateBrand.Input(
+            path: path,
+            headers: headers,
+            body: body
         ))
     }
     /// Reserves a media id and returns a short-lived URL to PUT the file to. The file goes straight to object storage, never through this API. Send the same Content-Type with the PUT as declared here; the upload is checked against both when the media is first attached to a post.

@@ -7,6 +7,7 @@ export type Account = components["schemas"]["Account"];
 export type PlatformInfo = components["schemas"]["PlatformInfo"];
 export type Rules = components["schemas"]["Rules"];
 export type Post = components["schemas"]["Post"];
+export type Brand = components["schemas"]["Brand"];
 export type Target = components["schemas"]["Target"];
 export type Issue = components["schemas"]["Issue"];
 
