@@ -341,8 +341,8 @@ func createUser(cfg config.Config, email string) error {
 }
 
 // deleteUser removes a user with everything they own, uploads included. It is
-// the operator's side of account deletion until a signed-in user can ask for
-// it from the app (AUTH-001). There is no undo.
+// the operator's side of account deletion, for a person who asks by email; one
+// who is signed in does it from the app (DELETE /v1/user). There is no undo.
 func deleteUser(cfg config.Config, email string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()

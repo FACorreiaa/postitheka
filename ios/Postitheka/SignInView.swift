@@ -24,6 +24,10 @@ struct SignInView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
 
+                if model.accountDeleted {
+                    Section { Text("Your account and everything in it is deleted.").foregroundStyle(Brand.glow) }.brandRow()
+                }
+
                 Section {
                     VStack(spacing: 12) {
                         // Pills, like the rest of the form; the Form's row mask otherwise rounds

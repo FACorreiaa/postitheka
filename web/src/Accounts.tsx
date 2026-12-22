@@ -2,6 +2,7 @@ import { type Ref, useState } from "react";
 import { type Account, api, messageOf, type PlatformInfo } from "./api";
 import { brandsOf } from "./brands";
 import { ConnectOptions, useOAuthConnect } from "./Connect";
+import { DeleteAccount } from "./DeleteAccount";
 import { platformNames } from "./rules";
 
 /** What came back from a platform's consent page, read from the URL. */
@@ -16,9 +17,10 @@ interface Props {
   platforms: PlatformInfo[];
   outcome: ConnectOutcome | null;
   onChanged: () => Promise<void>;
+  onDeleted: () => void;
 }
 
-export function Accounts({ ref, accounts, platforms, outcome, onChanged }: Props) {
+export function Accounts({ ref, accounts, platforms, outcome, onChanged, onDeleted }: Props) {
   const [error, setError] = useState("");
   // Reconnect leaves for the platform's page, as connecting does.
   const reconnect = useOAuthConnect();
@@ -125,6 +127,8 @@ export function Accounts({ ref, accounts, platforms, outcome, onChanged }: Props
       )}
 
       <ConnectOptions platforms={platforms} onConnected={onChanged} />
+
+      <DeleteAccount onDeleted={onDeleted} />
     </dialog>
   );
 }

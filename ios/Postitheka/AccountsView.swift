@@ -12,6 +12,9 @@ struct AccountsView: View {
     @State private var labelling: Account?
     @State private var brandDraft = ""
     @State private var brandError: String?
+    @State private var confirmingDeletion = false
+    @State private var deleting = false
+    @State private var deletionError: String?
 
     var body: some View {
         @Bindable var prompter = model.reviewPrompter
@@ -133,6 +136,27 @@ struct AccountsView: View {
 
                 Section {
                     Button("Sign out", role: .destructive) { model.signOut() }
+                        .disabled(deleting)
+                }
+                .brandRow()
+
+                // AUTH-003. "Account" is a destination on this screen, so the header says which
+                // one this is.
+                Section {
+                    Button(role: .destructive) {
+                        confirmingDeletion = true
+                    } label: {
+                        if deleting { ProgressView() } else { Text("Delete account") }
+                    }
+                    .disabled(deleting)
+                } header: {
+                    Text("Your Postitheka account")
+                } footer: {
+                    if let deletionError {
+                        Text(deletionError).foregroundStyle(.red)
+                    } else {
+                        Text("Deletes your account and everything in it.")
+                    }
                 }
                 .brandRow()
             }
@@ -148,7 +172,20 @@ struct AccountsView: View {
             } message: { account in
                 Text("The product \(account.display_name) posts for. Leave it empty for none.")
             }
+            .alert("Delete your Postitheka account?", isPresented: $confirmingDeletion) {
+                Button("Delete everything", role: .destructive) { Task { await deleteAccount() } }
+                Button("Keep my account", role: .cancel) {}
+            } message: {
+                Text("This deletes your connected accounts, every post and file, and any assistant keys. Scheduled posts will not go out. Posts already published stay on their platforms. It cannot be undone.")
+            }
         }
+    }
+
+    private func deleteAccount() async {
+        deleting = true
+        deletionError = nil
+        deletionError = await model.deleteAccount()
+        deleting = false
     }
 
     private func connect(_ platform: Platform) async {

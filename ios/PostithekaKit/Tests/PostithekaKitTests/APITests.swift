@@ -67,6 +67,38 @@ struct APITests {
         #expect(stub.sent[0].request.path == "/v1/posts/p1")
     }
 
+    @Test func deletingTheUserAsksTheServerOnce() async throws {
+        let stub = StubTransport([(204, "")])
+        let api = API(baseURL: base, tokens: MemoryTokenStore("pk_test"), transport: stub)
+
+        try await api.deleteUser()
+
+        #expect(stub.sent.count == 1)
+        #expect(stub.sent[0].request.method == .delete)
+        #expect(stub.sent[0].request.path == "/v1/user")
+    }
+
+    /// The token goes with the user, so a refused one means an earlier try got through and its
+    /// answer was lost.
+    @Test func deletingAUserAlreadyGoneIsNotAnError() async throws {
+        let stub = StubTransport([(401, #"{"message":"unknown token"}"#)])
+        let api = API(baseURL: base, tokens: MemoryTokenStore("pk_test"), transport: stub)
+
+        try await api.deleteUser()
+        #expect(stub.sent.count == 1)
+    }
+
+    /// None of these say whether the account is gone, so neither does the message.
+    @Test func aDeletionWithoutAClearAnswerDoesNotClaimToKnow() async throws {
+        let stub = StubTransport([(500, #"{"message":"internal error"}"#), (504, "")])
+        let api = API(baseURL: base, tokens: MemoryTokenStore("pk_test"), transport: stub)
+
+        await #expect(throws: API.deletionNotConfirmed) { try await api.deleteUser() }
+        await #expect(throws: API.deletionNotConfirmed) { try await api.deleteUser() }
+        stub.failNext = true
+        await #expect(throws: API.deletionNotConfirmed) { try await api.deleteUser() }
+    }
+
     @Test func reschedulingSendsTheNewTime() async throws {
         let stub = StubTransport([(200, postJSON), (409, #"{"message":"this post has started sending"}"#)])
         let api = API(baseURL: base, tokens: MemoryTokenStore("pk_test"), transport: stub)

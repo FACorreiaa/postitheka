@@ -119,7 +119,7 @@ apps, and lists the decisions still open. Its recommendations are not decisions.
 | Public hostname | REL-004, AUTH-001 (web Services ID) | Deferred 2026-10-22 |
 | **Done 2026-11-16.** Google Cloud project "Postitheka": OAuth consent screen (app name, privacy and terms URLs, scopes `openid email profile`), an iOS OAuth client for `com.fernandocorreia.postitheka`, a web OAuth client with JavaScript origin `https://postitheka.facorreia.com` | AUTH-002 | Client ids go in `GOOGLE_IOS_CLIENT_IDS` and `GOOGLE_WEB_CLIENT_ID`. Not secrets; no client secret is used |
 | Sign in with Apple web Services ID | AUTH-001 on the web | Identifier (e.g. `com.fernandocorreia.postitheka.web`), domain `postitheka.facorreia.com`, return URL `https://postitheka.facorreia.com/`; its identifier goes in `APPLE_WEB_CLIENT_ID`. Not a secret. Until set, the web shows no Apple button |
-| Sign in with Apple key (.p8) | Token revocation on account deletion (later) | Not needed for sign-in (2026-11-16). One-time download, straight into a sealed secret |
+| Sign in with Apple key (.p8) | AUTH-004 | Not needed for sign-in (2026-11-16). One-time download, straight into a sealed secret |
 | PostHog project key | OPS-001 seen working | Sealed secret `POSTHOG_API_KEY` |
 | LinkedIn developer app with "Share on LinkedIn" and "Sign In with LinkedIn using OpenID Connect" | LI-001 used for real | **To do (owner, 2026-11-16).** Self-serve. `LINKEDIN_CLIENT_ID` / `LINKEDIN_CLIENT_SECRET` in `.env`; redirect `http://localhost:8095/oauth/linkedin/callback` locally, `PUBLIC_URL/oauth/linkedin/callback` in production |
 | X developer app + credits | X-001 used for real | **To do (owner, 2026-11-16).** Pay-per-use: $0.015 a post, $0.20 with a URL (2026-10-23) |
@@ -155,8 +155,10 @@ Strangers who have published a post: **0**.
 | REL-004 | Done | Live at https://postitheka.facorreia.com since 2026-11-16: promote by hand (LuminaVaultInfra #654, image `990fdcb`), migrations applied, `/healthz` `/health/live` `/health/ready` 200, TLS from Let's Encrypt, R2 preflight 204 from the app origin and 403 from others. Promotes are manual by the owner's choice; `INFRA_TOKEN` is not set. The owner published a post with an image to a real Discord channel from production on 2026-11-16 | |
 | AUTH-001 | Built, unverified | `internal/appleid` (token verified against Apple's keys: signature, iss, aud, exp, nonce), `Service.SignInWithApple`, `POST /auth/apple`, `migrations/20261116150000_users_apple_sub.sql`; `appleid_test.go` (stub key server), `TestSignInWithApple*`, `TestAppleSignInAnswers`; web button seen in a browser with a placeholder Services ID | Never signed in with a real Apple ID. Production needs `APPLE_BUNDLE_IDS` in the infra values; the web needs the Services ID (Owner) |
 | AUTH-002 | Built, unverified | Server: `internal/idtoken` (Apple's verifier generalised: `idtoken.Google`), `Service.SignInWithGoogle`, `POST /auth/google`, `migrations/20261116170000_users_google_sub.sql`, `googleWebClientId` in `/client-config`; `TestGoogleTokensAreCheckedTheSameWay`, `TestSignInWithGoogle*`, `TestSignInAnswers`. iOS: GoogleSignIn 10.1.0 (`GoogleSignInButton`, nonce), client id in the xcconfigs; kit `ProviderSignIn` (`ProviderSignInTests`). Web: Google Identity Services button, seen in a browser at desktop and 375 px. Privacy page names Google. Google Cloud clients created by the owner 2026-11-16 | Live 2026-11-16 (image `55db90c`, LuminaVaultInfra #666, CSP #667): web button renders on production. Never signed in with a real Google account; iOS needs a new TestFlight build |
+| AUTH-003 | Built, unverified | `DELETE /v1/user`; `internal/httpapi/deleteuser_test.go` (user and token gone, finishes when the caller goes away, storage down keeps the user, last sweep failing still answers deleted), `web/src/delete-user.test.ts`, kit `APITests`; Delete account at the end of Accounts on web and iOS. Web run in headless Chrome at 1280 and 375 px against a local server: a user with an account, a scheduled post and files in RustFS left no rows and no files, and another user was untouched | iOS run in a simulator only (`DeleteAccountTests`: asked, kept, then deleted against a local server), never on a device. Not run against R2. The privacy page's new wording was approved by the owner 2026-12-22, monthly backups kept six months included; it is true once the infra repo's `pg-monthly` prune is merged, so merge that first |
+| AUTH-004 | Open | | Needs the .p8 key (Owner) |
 | API-001 | Done | `migrations/20261022190000_post_idempotency.sql`; `TestCreatePostIsIdempotent` (incl. 8 concurrent requests, one post) | Web retry path checked by typecheck only, not in a browser |
-| MED-002 | Built, unverified | `Service.DeleteUser`, `media.Store.DeletePrefix`, `server user delete EMAIL` (`task user:delete`); `TestDeleteUserRemovesTheirUploadsFromStorage` (objects with and without a row, another user's untouched, storage down leaves the user in place, queued job posts nothing); live run against RustFS removed two objects and left another prefix alone | Not run against R2. No route or button yet: a signed-in user cannot delete their own account until AUTH-001. An upload URL issued before the deletion still works for its 30 minutes |
+| MED-002 | Built, unverified | `Service.DeleteUser`, `media.Store.DeletePrefix`, `server user delete EMAIL` (`task user:delete`); `TestDeleteUserRemovesTheirUploadsFromStorage` (objects with and without a row, another user's untouched, storage down leaves the user in place, queued job posts nothing); live run against RustFS removed two objects and left another prefix alone | Not run against R2. The in-app route is AUTH-003. An upload URL issued before the deletion still works for its 30 minutes |
 | MED-001 | Done | `internal/jobs/sweep.go`; `TestSweepDeletesOnlyOldUnattachedUploads` in CI; live run against RustFS removed row and object | |
 | WEB-001 | Built, unverified | `POST /v1/targets/{id}/retry`, `migrations/20261113190000_target_retry.sql` (`interrupted`, `retries`), Send again in Sent with a may-be-live warning; `TestRetryTargetPublishesAgain` (real River client, first job completed), `TestRetryTargetRefusesWhatCannotBeSentAgain` (pending, published, assisted, disconnected, another user's) | Checked in a browser against a local server with seeded targets; never against a real platform |
 | WEB-002 | Done | Dark only since 2026-11-05, so there is one theme to check: every screen looked at in a browser at 1280 and 390 px, no sideways scroll; palette contrast passes WCAG AA for text (lowest 6.5:1) | |
@@ -301,6 +303,27 @@ Store requires when another third-party sign-in is.
 **Done when:** a new person signs in with Google on the web and on iOS and reaches the composer
 on production.
 
+### AUTH-003 · Delete your own account · S
+**Needs:** MED-002 and a way to sign in (AUTH-001 or AUTH-002). The App Store requires it: an app
+that creates accounts must let people delete them inside the app, and asking them to send an email
+is not enough (developer.apple.com/support/offering-account-deletion-in-your-app, read
+2026-12-22). `DELETE /v1/user` runs `Service.DeleteUser` for the caller. Web and iOS put it last in
+Accounts, under "Your Postitheka account" since "account" there means a destination, and ask once
+more before sending it. An answer that does not say whether it worked is reported as exactly that.
+
+**Done when:** a signed-in person deletes their account from the web and from the iOS app on
+production, and nothing of theirs is left in the database or the bucket.
+
+### AUTH-004 · Revoke Apple's token on deletion · S
+**Needs:** AUTH-003; **Owner** creates the Sign in with Apple key (.p8). The same Apple page says
+apps with Sign in with Apple "should" revoke the person's tokens when their account is deleted.
+Postitheka keeps none today: it reads the identity token and drops the authorization code. This
+means trading the code at sign-in, sealing the refresh token, and revoking it before the user row
+goes.
+
+**Done when:** deleting an account that signed in with Apple removes Postitheka from that person's
+list of apps using their Apple Account.
+
 ### API-001 · Idempotent post creation · S
 A network retry of `POST /v1/posts` today creates a second post, and so a second publish.
 Accept an `Idempotency-Key` header; a repeat with the same key and user returns the first
@@ -321,8 +344,7 @@ database, and an attached one is untouched (test).
 Deleting a user cascades through the database (FND-005) but left their files in the bucket.
 `DeleteUser` removes everything under the user's key prefix, then the user, then the prefix
 again for anything that landed in between. By prefix rather than by media row, so a file with no
-row goes too. The operator runs it as `server user delete EMAIL`; the in-app route comes with
-sign-in (AUTH-001), which the App Store requires for account deletion.
+row goes too. The operator runs it as `server user delete EMAIL`; the in-app route is AUTH-003.
 
 **Done when:** deleting a user leaves none of their objects in the bucket and another user's
 untouched (test, and a run against local storage).

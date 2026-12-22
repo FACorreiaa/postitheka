@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -195,6 +196,31 @@ func (s *Server) DeleteAccount(ctx context.Context, req DeleteAccountRequestObje
 		return nil, err
 	}
 	return DeleteAccount204Response{}, nil
+}
+
+// deleteUserTimeout bounds a deletion once it is cut loose from its request. Emptying the bucket
+// is most of it; this is the time the operator's command allows for the same work.
+const deleteUserTimeout = 10 * time.Minute
+
+func (s *Server) DeleteUser(ctx context.Context, _ DeleteUserRequestObject) (DeleteUserResponseObject, error) {
+	id := userID(ctx)
+	// Not the request's context: a closed tab or the API's timeout would stop between the
+	// uploads and the rows, and leave posts whose files are gone.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deleteUserTimeout)
+	defer cancel()
+
+	_, err := s.svc.DeleteUser(ctx, id)
+	if errors.Is(err, service.ErrUploadsRemain) {
+		// Deleted as far as the person can tell, and their token with it, so there is nothing
+		// for them to try again. The prefix in the error is what an operator needs.
+		s.log.Error("delete user", slog.Any("error", err))
+		return DeleteUser204Response{}, nil
+	}
+	// Not found: another call deleted this user first, which is what was asked for.
+	if err != nil && !errors.Is(err, service.ErrNotFound) {
+		return nil, err
+	}
+	return DeleteUser204Response{}, nil
 }
 
 func (s *Server) CreateUpload(ctx context.Context, req CreateUploadRequestObject) (CreateUploadResponseObject, error) {

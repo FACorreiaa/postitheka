@@ -102,6 +102,12 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/agent-keys/{agentKeyId}`.
     /// - Remark: Generated from `#/paths//v1/agent-keys/{agentKeyId}/delete(revokeAgentKey)`.
     func revokeAgentKey(_ input: Operations.revokeAgentKey.Input) async throws -> Operations.revokeAgentKey.Output
+    /// Deletes the signed-in user and everything they own (AUTH-003): connected accounts with their credentials, posts, scheduled ones included, uploaded files, agent keys and every API token, the one making this call among them. There is no undo, so a client asks first. Nothing is deleted from a platform. Once started it runs to the end even if the caller goes away. An error means the user may still exist, and the call can be made again.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /v1/user`.
+    /// - Remark: Generated from `#/paths//v1/user/delete(deleteUser)`.
+    func deleteUser(_ input: Operations.deleteUser.Input) async throws -> Operations.deleteUser.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -322,6 +328,14 @@ extension APIProtocol {
             path: path,
             headers: headers
         ))
+    }
+    /// Deletes the signed-in user and everything they own (AUTH-003): connected accounts with their credentials, posts, scheduled ones included, uploaded files, agent keys and every API token, the one making this call among them. There is no undo, so a client asks first. Nothing is deleted from a platform. Once started it runs to the end even if the caller goes away. An error means the user may still exist, and the call can be made again.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /v1/user`.
+    /// - Remark: Generated from `#/paths//v1/user/delete(deleteUser)`.
+    public func deleteUser(headers: Operations.deleteUser.Input.Headers = .init()) async throws -> Operations.deleteUser.Output {
+        try await deleteUser(Operations.deleteUser.Input(headers: headers))
     }
 }
 

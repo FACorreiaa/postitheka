@@ -2001,4 +2001,67 @@ public struct Client: APIProtocol {
             }
         )
     }
+    /// Deletes the signed-in user and everything they own (AUTH-003): connected accounts with their credentials, posts, scheduled ones included, uploaded files, agent keys and every API token, the one making this call among them. There is no undo, so a client asks first. Nothing is deleted from a platform. Once started it runs to the end even if the caller goes away. An error means the user may still exist, and the call can be made again.
+    ///
+    ///
+    /// - Remark: HTTP `DELETE /v1/user`.
+    /// - Remark: Generated from `#/paths//v1/user/delete(deleteUser)`.
+    public func deleteUser(_ input: Operations.deleteUser.Input) async throws -> Operations.deleteUser.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.deleteUser.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/v1/user",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .delete
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 204:
+                    return .noContent(.init())
+                case 401:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Components.Responses.Unauthorized.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas._Error.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .unauthorized(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
 }
