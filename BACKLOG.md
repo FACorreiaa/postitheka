@@ -66,8 +66,9 @@ so far and introduces none: anything still undecided is marked **OPEN** and wait
 - **X credits are bought once the app is on TestFlight and ready to test** (owner). X posts go out
   without URLs by default ($0.015 against $0.20). Build X-001 against stubs before then.
 - **Free and premium tiers** (owner). Free users write one text for all platforms; premium users can
-  write a different text per platform.
-- **OPEN:** whether X is premium too, and how a user pays. X posts bill the owner's developer account
+  write a different text per platform. **Replaced 2026-12-22 (owner):** one paid plan from public
+  launch, a 7-day trial through the store, no feature tiers.
+- **OPEN:** the price, how a user pays outside iOS, and how much X the trial includes. X posts bill the owner's developer account
   for every user, so public X access needs an answer here.
 
 ## Decisions recorded 2026-11-13
@@ -900,8 +901,8 @@ Aaru's BRD-011.
 Not before P2's gate, so nobody reopens them early.
 
 - **Bluesky, Mastodon, Threads, LinkedIn.** Free or review-light, but not on the owner's list.
-- **Different text per platform** in one post. Decided 2026-11-05 to be premium only, so it waits for
-  the tiers.
+- **Different text per platform** in one post. For every user since the one-plan decision of
+  2026-12-22, so it no longer waits for tiers.
 - **Rewriting a post per platform with an LLM.** If it ever comes, it follows the shared Haiku
   trial rules in `~/Work/production/CLAUDE.md`.
 - **Editing or deleting a post on the platforms after publishing.**
