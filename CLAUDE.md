@@ -187,6 +187,10 @@ for its author, and gets no postmark.
   when the view drops the task, and the request after it fails as cancelled, which `API.call`
   reports as an unreadable answer. `AppModel.run` ignores errors once `Task.isCancelled`; keep that
   in any new polling.
+- **`AVAssetExportSession.fileLengthLimit` does not hold.** Asked for 6 MB it wrote 21. The iOS
+  converter sets a bitrate itself and checks the size after.
+- **`AVAssetReader.cancelReading()` from another thread can hang the read for good**; it
+  did on the eighth cancel (2026-12-23). Raise a flag and stop between samples, as `Pump` in `VideoConverter.swift` does.
 - **Browser uploads need bucket CORS** (`PUT`, `Content-Type`, the app's origin). Locally the
   server sets it on boot; for R2 it is infrastructure. A missing rule fails silently at preflight.
 - **oapi-codegen's chi server has no per-operation security hook.** Auth wraps every spec route,

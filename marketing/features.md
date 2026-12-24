@@ -81,9 +81,9 @@ These appear in old docs, in brand copy or in the code, but a user cannot use th
 | **Edit a post, or delete a sent one** | A scheduled post can be cancelled or moved to another time until it starts sending (POST-001, built, not yet in production). Its text and media cannot be changed, and nothing is ever deleted from a network | `PATCH` and `DELETE /v1/posts/{id}` take a time only |
 | **Warning before access expires** | An account is marked "needs reconnecting" only after the platform refuses it once (ACC-001, built, not yet in production). Nothing warns ahead of a LinkedIn token's 60 days | ACC-001 |
 | **Video length and shape checks** | Only type and size are checked | VID-001 |
-| **Video conversion on the phone** | Not built; videos keep their container | IOS-004, `ios/Postitheka/MediaImport.swift` |
+| **Video conversion on the phone** | Built, not yet in a TestFlight build; the web converts nothing | IOS-004, `VideoPlan.swift` |
 | **Share extension** ("share from Photos") | Not built | IOS-005 |
-| **Background uploads on iOS** | Not built | IOS-004 |
+| **Background uploads on iOS** | Built, not yet in a TestFlight build | IOS-004 |
 | **Sign in with Apple** | Not built. Sign-in is a pasted token | AUTH-001 |
 | **Engagement analytics** | Deferred | `BACKLOG.md`, Deferred |
 | **Teams, shared accounts** | Deferred | `BACKLOG.md`, Deferred |
@@ -147,7 +147,7 @@ These appear in old docs, in brand copy or in the code, but a user cannot use th
 - **Workflow.** 1) Add photos or video. 2) Watch each upload finish ("Publish unlocks when uploads finish."). 3) Remove one with ×. 4) Publish.
 - **Location.** Web: "Add photos or video" under the text. iOS: "Add photos or videos" in the first section.
 - **Code.** `internal/service/uploads.go`, `internal/media/store.go`, `web/src/Composer.tsx` (`attach`), `ios/Postitheka/MediaImport.swift`, `ios/PostithekaKit/Sources/PostithekaKit/Uploader.swift`.
-- **Status.** `partial`. Web verified with a cross-origin upload (FND-004). The iOS Photos path was not exercised by the UI test. Videos are not converted or checked for length or shape. The server never transcodes, so files must already suit each network: an MP4, H.264/AAC, under 20 MiB fits Discord, LinkedIn and Threads together. Uploads not used in a post are deleted after 24 hours.
+- **Status.** `partial`. Web verified with a cross-origin upload (FND-004). The iOS Photos path was not exercised by the UI test. The iPhone app converts videos (IOS-004, not yet in a TestFlight build); the web does not, and the server never transcodes, so a file added on the web must already suit each network: an MP4, H.264/AAC, under 20 MiB fits Discord, LinkedIn and Threads together. Uploads not used in a post are deleted after 24 hours.
 - **Priority.** Medium. Necessary, not distinctive.
 - **Headline.** "Upload once."
 - **Recording.** Tier A on the web against local RustFS, with a JPEG and a short MP4 of your own making. Use 1080×1350 JPEGs; they fit every built network.

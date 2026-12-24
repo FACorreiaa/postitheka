@@ -4,14 +4,22 @@ import Observation
 /// One file attached to the post being written.
 public struct Attachment: Identifiable, Sendable, Equatable {
     public let id: UUID
-    public let file: URL
-    public let contentType: String
-    public let size: Int64
+    /// The file to upload: the one picked, or what a video was converted to.
+    public fileprivate(set) var file: URL
+    public fileprivate(set) var contentType: String
+    public fileprivate(set) var size: Int64
     public var progress: Double = 0
     public var mediaID: String?
     public var error: String?
     /// Read from a video file before uploading; nil for anything else.
-    public let video: VideoFacts?
+    public fileprivate(set) var video: VideoFacts?
+    /// The file as it was picked. A video is always converted from this one, never from a copy
+    /// that already lost something.
+    public let original: URL
+    /// What the original is, when it is a video that could be read.
+    fileprivate(set) var source: VideoSource?
+    /// Being converted, before its upload starts.
+    public fileprivate(set) var isConverting = false
 
     public init(id: UUID = UUID(), file: URL, contentType: String, size: Int64, video: VideoFacts? = nil) {
         self.id = id
@@ -19,8 +27,10 @@ public struct Attachment: Identifiable, Sendable, Equatable {
         self.contentType = contentType
         self.size = size
         self.video = video
+        original = file
     }
 
+    /// Converting counts: the upload follows by itself.
     public var isUploading: Bool { mediaID == nil && error == nil }
 }
 
@@ -81,14 +91,18 @@ public final class Composer {
 
     private let api: API
     private let uploader: any Uploader
+    private let converter: any VideoConverting
+    // What each file is going through, so removing it stops the work.
+    private var work: [UUID: Task<Void, Never>] = [:]
     // The Idempotency-Key for the post being published, kept while the post is
     // unchanged: pressing Publish again after a lost response finds the post
     // the first press created instead of publishing it twice.
     private var attempt: (signature: String, key: String)?
 
-    public init(api: API, uploader: any Uploader = URLSessionUploader()) {
+    public init(api: API, uploader: any Uploader = BackgroundUploader.shared, converter: any VideoConverting = VideoConverter()) {
         self.api = api
         self.uploader = uploader
+        self.converter = converter
     }
 
     public var draft: Draft {
@@ -150,6 +164,7 @@ public final class Composer {
     /// it is enabled. The web composer shows the same lines.
     public var waitingFor: String? {
         if busy || canPublish { return nil }
+        if attachments.contains(where: \.isConverting) { return "Making the video ready for the platforms. Keep the app open until it uploads." }
         if attachments.contains(where: \.isUploading) { return "Publish unlocks when uploads finish." }
         if attachments.contains(where: { $0.error != nil }) { return "Remove the file that failed to upload." }
         if isEmpty { return "Write something or add a photo or video." }
@@ -163,26 +178,134 @@ public final class Composer {
         if selected.contains(account.id) { selected.remove(account.id) } else { selected.insert(account.id) }
     }
 
-    /// Attaches a file and uploads it at once, so Publish is quick.
+    /// Attaches a file and uploads it at once, so Publish is quick. A video is first made into
+    /// one the platforms take (IOS-004). The composer owns the file from here, and deletes it.
     public func attach(file: URL, contentType: String, size: Int64, video: VideoFacts? = nil) async {
         let item = Attachment(file: file, contentType: contentType, size: size, video: video)
         attachments.append(item)
-        do {
-            let upload = try await api.reserveUpload(contentType: contentType, size: size, video: video)
-            try await uploader.upload(file: file, to: upload) { [weak self] fraction in
-                Task { @MainActor in self?.patch(item.id) { $0.progress = fraction } }
-            }
-            patch(item.id) {
-                $0.mediaID = upload.media_id
-                $0.progress = 1
-            }
-        } catch {
-            patch(item.id) { $0.error = error.localizedDescription }
+        if contentType.hasPrefix("video/") {
+            let source = await converter.inspect(file)
+            patch(item.id) { $0.source = source }
         }
+        await start(item.id)
+    }
+
+    /// Whether a chosen stamp refuses this video for its weight alone, and a smaller copy would
+    /// pass. Stamps are chosen after files are attached, so the first copy could not know.
+    public func canFit(_ id: UUID) -> Bool {
+        guard let item = attachments.first(where: { $0.id == id }), item.mediaID != nil,
+              let limit = VideoPlan.budget(chosenRules, otherBytes: otherBytes(than: id)), item.size > limit
+        else { return false }
+        guard let made = plan(for: item).target?.maxBytes else { return false }
+        return made <= limit
+    }
+
+    /// Converts the video again to the chosen stamps' limit and uploads that instead. Asked for,
+    /// not done when a stamp is tapped: it can mean sending hundreds of megabytes twice.
+    public func fit(_ id: UUID) async {
+        guard canFit(id) else { return }
+        patch(id) {
+            $0.mediaID = nil
+            $0.progress = 0
+        }
+        await start(id)
     }
 
     public func remove(_ id: UUID) {
+        work.removeValue(forKey: id)?.cancel()
+        attachments.filter { $0.id == id }.forEach(deleteFiles)
         attachments.removeAll { $0.id == id }
+    }
+
+    private var chosenRules: [Rules] { chosen.compactMap { rules[$0.platform] } }
+
+    private func otherBytes(than id: UUID) -> Int64 {
+        attachments.reduce(0) { $1.id == id ? $0 : $0 + $1.size }
+    }
+
+    private func plan(for item: Attachment) -> VideoPlan {
+        guard let source = item.source else { return .keep }
+        return VideoPlan(for: source, offered: Array(rules.values), chosen: chosenRules, otherBytes: otherBytes(than: item.id))
+    }
+
+    private func start(_ id: UUID) async {
+        // Removed while it was being read.
+        guard attachments.contains(where: { $0.id == id }) else { return }
+        let task = Task {
+            do {
+                await convert(id)
+                try await send(id)
+            } catch {
+                patch(id) { $0.error = error.localizedDescription }
+            }
+        }
+        work[id] = task
+        await task.value
+        work[id] = nil
+    }
+
+    /// Leaves the attachment with a file the platforms take, if one can be made. If not, the
+    /// original goes up as it is, and the stamps that cannot take it say so.
+    private func convert(_ id: UUID) async {
+        guard let item = attachments.first(where: { $0.id == id }) else { return }
+        let plan = plan(for: item)
+        guard plan != .keep else { return }
+        let output = item.original.deletingLastPathComponent().appendingPathComponent(UUID().uuidString).appendingPathExtension("mp4")
+        patch(id) { $0.isConverting = true }
+        let made = try? await converter.convert(item.original, by: plan, to: output) { [weak self] fraction in
+            Task { @MainActor in self?.patch(id) { if $0.isConverting { $0.progress = fraction } } }
+        }
+        // Removed meanwhile: `remove` could not know about this file.
+        guard attachments.contains(where: { $0.id == id }) else {
+            try? FileManager.default.removeItem(at: output)
+            return
+        }
+        patch(id) {
+            $0.isConverting = false
+            $0.progress = 0
+            guard let made else { return }
+            if $0.file != $0.original { try? FileManager.default.removeItem(at: $0.file) }
+            $0.file = output
+            $0.contentType = made.contentType
+            $0.size = made.size
+            $0.video = made.facts
+        }
+    }
+
+    private func send(_ id: UUID) async throws {
+        guard let item = attachments.first(where: { $0.id == id }) else { return }
+        var renewed = false
+        while true {
+            let upload = try await reserve(item)
+            do {
+                try await uploader.upload(file: item.file, to: upload) { [weak self] fraction in
+                    Task { @MainActor in self?.patch(id) { $0.progress = fraction } }
+                }
+                patch(id) {
+                    $0.mediaID = upload.media_id
+                    $0.progress = 1
+                }
+                return
+            } catch let refused as UploadRefused where refused.status == 403 && !renewed {
+                // An address lasts half an hour, and the system may start or restart a
+                // background upload later than that. The unused one is swept on the server.
+                renewed = true
+            }
+        }
+    }
+
+    /// Asked for twice when the first got no answer: leaving the screen drops the connection, and
+    /// an upload reserved for nothing is swept.
+    private func reserve(_ item: Attachment) async throws(APIError) -> Upload {
+        do {
+            return try await api.reserveUpload(contentType: item.contentType, size: item.size, video: item.video)
+        } catch .unreachable {
+            return try await api.reserveUpload(contentType: item.contentType, size: item.size, video: item.video)
+        }
+    }
+
+    private func deleteFiles(_ item: Attachment) {
+        for file in Set([item.file, item.original]) { try? FileManager.default.removeItem(at: file) }
     }
 
     /// Publishes, returning the post when it was created. Rejections and
@@ -215,6 +338,8 @@ public final class Composer {
                 handoffs = post.targets
                     .filter { handTo.contains($0.platform) && $0.status == .handing_off }
                     .map { Handoff(id: $0.id, platform: $0.platform, text: text, files: files) }
+                // The share sheet's app may read them later still; those go when the app next starts.
+                if handoffs.isEmpty { attachments.forEach(deleteFiles) }
                 handTo = []
                 text = ""
                 typedComment = nil

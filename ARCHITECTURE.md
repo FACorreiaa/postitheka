@@ -490,7 +490,8 @@ production URL; `web/src/connect-page.test.ts` fails if that copy drifts from `m
 SwiftUI, iOS 18. `PostithekaKit` (a local Swift package) holds everything testable without a
 simulator: the client generated from the spec by `swift-openapi-generator` (output committed,
 checked by `task ios:check`), the rules mirror, the Keychain token store, uploads and the
-`Composer` model. The app target is views only. The base URL comes from the build configuration
+`Composer` model. The app target is views, and what needs UIKit: picking files, the share sheet,
+and work that outlasts the screen (`BackgroundWork.swift`). The base URL comes from the build configuration
 (`API_BASE_URL` in `ios/Config/*.xcconfig`); the app holds no secret but the user's token, in
 the Keychain.
 
@@ -524,8 +525,28 @@ sheet with the text and media and reports the outcome through the handoff route.
 Reddit's by the prefix `com.reddit.Reddit.` (the app's identifier from the App Store,
 2026-11-15; the extension's own name has not been read off a device). With both chosen, the
 sheets open one after the other, each reported alone (`ShareSheet.swift`, `Composer.handoffs`). Still to do: the share extension (start a post from
-Photos) and on-device video conversion (`AVAssetExportSession`, H.264/AAC MP4) so the server
-never needs ffmpeg.
+Photos).
+
+Videos (IOS-004) are converted on the device, so the server never needs ffmpeg. `VideoPlan` (kit,
+pure) decides from the platforms' `Rules`, naming none of them: leave the file, copy it into an
+MP4, or encode it to H.264/AAC.
+- **Codec and pixels follow every platform the server offers**, chosen or not, so one file suits
+  a stamp chosen later. **File size follows only the stamps chosen at that moment:** 20 MiB for
+  Discord would spoil the video for the rest. It never goes over what the roomiest platform
+  takes, since the server reserves nothing bigger. Stamps come after media in the composer, so when
+  one finds the video too heavy the composer offers "Make the video fit", which converts the
+  original again and uploads that. A video that would need less than 250 kbit/s is not offered.
+- `VideoConverter` reads and writes with `AVAssetReader` and `AVAssetWriter`, not
+  `AVAssetExportSession`, whose `fileLengthLimit` does not hold. It turns the picture upright,
+  brings HDR down to Rec. 709 and copies no metadata, so where a video was recorded stays on the
+  phone. A file it cannot convert is uploaded as it is, for the stamps to judge.
+- iOS takes the encoder from an app off screen; `ForegroundConverter` starts again on return.
+
+Uploads (IOS-004) run in one background `URLSession` (`BackgroundUploader.shared`): the system
+carries them while the app is suspended and wakes it when they end. A 403 means the presigned
+address expired before the system got to it, so the composer reserves again, once. If iOS ends
+the app itself the draft is lost, since it lives in memory; the next launch cancels what is left
+and empties the attachments folder, and the server sweeps the rest.
 
 ## Deployment (planned)
 
