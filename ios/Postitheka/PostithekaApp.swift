@@ -26,7 +26,18 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         let cream = UIColor(named: "Cream") ?? .label
         UINavigationBar.appearance().largeTitleTextAttributes = [.foregroundColor: cream]
         UINavigationBar.appearance().titleTextAttributes = [.foregroundColor: cream]
+        // What an earlier run left: its draft is gone, and these were for it (IOS-004).
+        BackgroundUploader.shared.cancelLeftovers()
+        MediaImport.clear()
         return true
+    }
+
+    /// iOS woke the app because uploads finished while it was off screen (IOS-004).
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        guard identifier == BackgroundUploader.identifier else { return completionHandler() }
+        nonisolated(unsafe) let done = completionHandler
+        BackgroundUploader.shared.deliverEvents { DispatchQueue.main.async { done() } }
     }
 }
 

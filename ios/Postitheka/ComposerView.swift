@@ -21,7 +21,22 @@ struct ComposerView: View {
                     if !composer.attachments.isEmpty {
                         AttachmentStrip(composer: composer)
                     }
-                    PhotosPicker(selection: $picked, maxSelectionCount: 10, matching: .any(of: [.images, .videos])) {
+                    ForEach(composer.attachments.filter(\.isUploading)) { item in
+                        ProgressView(value: item.progress) {
+                            Text(item.isConverting ? "Converting the video" : "Uploading")
+                                .font(.caption).foregroundStyle(Color.secondary)
+                        }
+                        .accessibilityHidden(true) // said by the file's own spinner above
+                    }
+                    ForEach(composer.attachments.filter { composer.canFit($0.id) }) { item in
+                        FitRow(item: item, composer: composer)
+                    }
+                    ForEach(composer.attachments.filter { $0.error != nil }) { item in
+                        Text(item.error ?? "").font(.callout).foregroundStyle(.red)
+                    }
+                    // `.current`: left to itself the picker re-encodes an HEVC video before handing
+                    // it over, with nothing on screen, and the composer would then do it again.
+                    PhotosPicker(selection: $picked, maxSelectionCount: 10, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current) {
                         Label("Add photos or videos", systemImage: "photo.on.rectangle")
                     }
                 } footer: {
@@ -130,9 +145,11 @@ struct ComposerView: View {
                 guard !items.isEmpty else { return }
                 picked = []
                 Task {
-                    for item in items {
-                        if let media = try? await MediaImport.load(item) {
-                            await composer.attach(file: media.file, contentType: media.contentType, size: media.size, video: media.video)
+                    await finishingInBackground {
+                        for item in items {
+                            if let media = try? await MediaImport.load(item) {
+                                await composer.attach(file: media.file, contentType: media.contentType, size: media.size, video: media.video)
+                            }
                         }
                     }
                 }
@@ -242,12 +259,13 @@ private struct AttachmentStrip: View {
             HStack(spacing: 8) {
                 ForEach(composer.attachments) { item in
                     ZStack(alignment: .topTrailing) {
-                        Thumbnail(file: item.file, isVideo: item.contentType.hasPrefix("video/"))
+                        Thumbnail(file: item.file, isVideo: item.contentType.hasPrefix("video/"), covered: item.isUploading)
                             .frame(width: 72, height: 72)
                             .clipShape(.rect(cornerRadius: 8))
                             .overlay {
                                 if item.isUploading {
                                     ProgressView(value: item.progress).progressViewStyle(.circular)
+                                        .accessibilityLabel(item.isConverting ? "Converting" : "Uploading")
                                 } else if item.error != nil {
                                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
                                 }
@@ -266,15 +284,35 @@ private struct AttachmentStrip: View {
     }
 }
 
+/// Offered when a stamp was chosen after the video went up and finds it too heavy (IOS-004).
+private struct FitRow: View {
+    let item: Attachment
+    let composer: Composer
+
+    var body: some View {
+        Button {
+            Task { await finishingInBackground { await composer.fit(item.id) } }
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Make the video fit")
+                Text("At \(formatBytes(item.size)) it is too big for a chosen stamp. This makes a smaller copy and uploads that.")
+                    .font(.caption).foregroundStyle(Color.secondary)
+            }
+        }
+    }
+}
+
 private struct Thumbnail: View {
     let file: URL
     let isVideo: Bool
+    /// A spinner is drawn over it, which the camera symbol would show through.
+    let covered: Bool
 
     var body: some View {
         if !isVideo, let image = UIImage(contentsOfFile: file.path) {
             Image(uiImage: image).resizable().scaledToFill()
         } else {
-            Brand.sheet.overlay { Image(systemName: "video").foregroundStyle(.secondary) }
+            Brand.sheet.overlay { if !covered { Image(systemName: "video").foregroundStyle(.secondary) } }
         }
     }
 }

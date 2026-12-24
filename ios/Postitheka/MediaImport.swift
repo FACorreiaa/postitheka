@@ -4,8 +4,8 @@ import PostithekaKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// A picked file, copied to the app's temporary directory so it can be
-/// uploaded after the picker has gone.
+/// A picked file, copied to a folder of the app's own so it can be uploaded
+/// after the picker has gone.
 nonisolated struct ImportedMedia: Sendable {
     let file: URL
     let contentType: String
@@ -16,8 +16,7 @@ nonisolated struct ImportedMedia: Sendable {
 
 nonisolated enum MediaImport {
     /// Photos come out as JPEG: the library's HEIC is not something most
-    /// platforms accept. Videos keep their container; on-device conversion to
-    /// each platform's limits is IOS-004.
+    /// platforms accept. Videos come as they are; the composer converts them (IOS-004).
     static func load(_ item: PhotosPickerItem) async throws -> ImportedMedia? {
         if item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
             guard let movie = try await item.loadTransferable(type: PickedMovie.self) else { return nil }
@@ -27,13 +26,28 @@ nonisolated enum MediaImport {
         guard let data = try await item.loadTransferable(type: Data.self),
               let jpeg = UIImage(data: data)?.jpegData(compressionQuality: 0.9)
         else { return nil }
-        let url = temporaryURL(extension: "jpg")
+        let url = newURL(extension: "jpg")
         try jpeg.write(to: url)
         return ImportedMedia(file: url, contentType: "image/jpeg", size: Int64(jpeg.count))
     }
 
-    static func temporaryURL(extension ext: String) -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(ext)
+    /// Not the temporary directory: iOS may empty that while the app is in the background and
+    /// an upload is still reading from it.
+    private static let folder = URL.applicationSupportDirectory.appending(path: "Attachments", directoryHint: .isDirectory)
+
+    /// Empties the folder. Only at launch: a draft lives in memory, so its files outlive it.
+    static func clear() {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    static func newURL(extension ext: String) -> URL {
+        if !FileManager.default.fileExists(atPath: folder.path) {
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            var kept = folder, values = URLResourceValues()
+            values.isExcludedFromBackup = true // copies of what is in the photo library
+            try? kept.setResourceValues(values)
+        }
+        return folder.appending(path: UUID().uuidString).appendingPathExtension(ext)
     }
 
     static func fileSize(_ url: URL) -> Int64 {
@@ -48,7 +62,7 @@ nonisolated private struct PickedMovie: Transferable {
         FileRepresentation(contentType: .movie) { movie in
             SentTransferredFile(movie.url)
         } importing: { received in
-            let url = MediaImport.temporaryURL(extension: received.file.pathExtension)
+            let url = MediaImport.newURL(extension: received.file.pathExtension)
             try FileManager.default.copyItem(at: received.file, to: url)
             return Self(url: url)
         }

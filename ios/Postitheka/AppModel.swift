@@ -41,7 +41,7 @@ final class AppModel {
     init() {
         let url = baseURL ?? URL(string: "http://invalid")!
         api = API(baseURL: url, tokens: tokens)
-        composer = Composer(api: api)
+        composer = Composer(api: api, converter: ForegroundConverter())
         signedIn = tokens.read() != nil
     }
 
@@ -100,7 +100,8 @@ final class AppModel {
             return error.localizedDescription
         }
         // A draft is theirs too, and would otherwise wait for whoever signs in next.
-        composer = Composer(api: api)
+        composer.attachments.map(\.id).forEach(composer.remove)
+        composer = Composer(api: api, converter: ForegroundConverter())
         accountDeleted = true
         signOut()
         return nil
