@@ -1,6 +1,6 @@
 module github.com/FACorreiaa/postitheka
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/Netflix/go-env v0.1.2
