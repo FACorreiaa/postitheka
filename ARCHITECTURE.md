@@ -524,8 +524,7 @@ sheet with the text and media and reports the outcome through the handoff route.
 `completed` on that platform's own share extension: WhatsApp's by its exact identifier,
 Reddit's by the prefix `com.reddit.Reddit.` (the app's identifier from the App Store,
 2026-11-15; the extension's own name has not been read off a device). With both chosen, the
-sheets open one after the other, each reported alone (`ShareSheet.swift`, `Composer.handoffs`). Still to do: the share extension (start a post from
-Photos).
+sheets open one after the other, each reported alone (`ShareSheet.swift`, `Composer.handoffs`).
 
 Videos (IOS-004) are converted on the device, so the server never needs ffmpeg. `VideoPlan` (kit,
 pure) decides from the platforms' `Rules`, naming none of them: leave the file, copy it into an
@@ -547,6 +546,21 @@ carries them while the app is suspended and wakes it when they end. A 403 means 
 address expired before the system got to it, so the composer reserves again, once. If iOS ends
 the app itself the draft is lost, since it lives in memory; the next launch cancels what is left
 and empties the attachments folder, and the server sweeps the rest.
+
+Sharing to the app (IOS-005): `PostithekaShare`, a share extension for photos and videos, copies
+what it is given into the app group's folder and says to open Postitheka. The app attaches the
+files the next time it is on screen, in `AppModel.takeShared`, once the person is signed in and
+the platforms' rules are loaded.
+- **The extension does nothing else.** No decoding, no converting, no uploading and no token: it
+  gets little memory and is ended early. It links `PostithekaInbox`, not the kit.
+- **It does not open the app.** Apple supports that only from Today and iMessage extensions; the
+  known way round it is undocumented.
+- `SharedInbox` copies under a hidden name and then renames, and moves a file out before it is
+  used, so nothing is taken half written or attached twice. Signing out empties it.
+- **The alternative, tried on 2026-12-24:** with no extension, declaring in `CFBundleDocumentTypes`
+  that the app opens images puts it in Photos' share sheet and a tap opens the app with a copy.
+  Photos offers that for one item only, and prefers the extension when there are both.
+- Colours live in `ios/Shared`, compiled into both.
 
 ## Deployment (planned)
 

@@ -20,12 +20,33 @@ nonisolated enum MediaImport {
     static func load(_ item: PhotosPickerItem) async throws -> ImportedMedia? {
         if item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
             guard let movie = try await item.loadTransferable(type: PickedMovie.self) else { return nil }
-            let type = UTType(filenameExtension: movie.url.pathExtension)?.preferredMIMEType ?? "video/mp4"
-            return ImportedMedia(file: movie.url, contentType: type, size: fileSize(movie.url), video: await VideoFacts.read(from: movie.url))
+            return await video(movie.url)
         }
         guard let data = try await item.loadTransferable(type: Data.self),
-              let jpeg = UIImage(data: data)?.jpegData(compressionQuality: 0.9)
+              let image = UIImage(data: data)
         else { return nil }
+        return try photo(image)
+    }
+
+    /// A file the share extension left (IOS-005), already in `folder`, made into the same as if it
+    /// had been picked. A picture iOS cannot read goes up as it is, for the stamps to judge.
+    @concurrent static func load(shared file: URL) async -> ImportedMedia {
+        let type = UTType(filenameExtension: file.pathExtension)
+        if type?.conforms(to: .movie) == true { return await video(file) }
+        guard let image = UIImage(contentsOfFile: file.path), let photo = try? photo(image) else {
+            return ImportedMedia(file: file, contentType: type?.preferredMIMEType ?? "application/octet-stream", size: fileSize(file))
+        }
+        try? FileManager.default.removeItem(at: file)
+        return photo
+    }
+
+    private static func video(_ file: URL) async -> ImportedMedia {
+        let type = UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "video/mp4"
+        return ImportedMedia(file: file, contentType: type, size: fileSize(file), video: await VideoFacts.read(from: file))
+    }
+
+    private static func photo(_ image: UIImage) throws -> ImportedMedia? {
+        guard let jpeg = image.jpegData(compressionQuality: 0.9) else { return nil }
         let url = newURL(extension: "jpg")
         try jpeg.write(to: url)
         return ImportedMedia(file: url, contentType: "image/jpeg", size: Int64(jpeg.count))

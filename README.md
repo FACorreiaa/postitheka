@@ -107,7 +107,7 @@ Tests stub the platform's HTTP API; see `discord_test.go`. Never a real token.
   `BACKLOG.md` (P2). Start Meta Business Verification and the TikTok audit
   early; both take weeks.
 - **Discord forum channels** need `thread_name`; they fail permanently today.
-- **iOS:** the share extension. Video conversion, background uploads, the composer,
+- **iOS:** the share extension, video conversion, background uploads, the composer,
   Sent, accounts and the handoff to WhatsApp and Reddit are built: the app
   hands the post over through the share sheet and you send it there.
   WhatsApp has no posting API; Reddit is by hand by choice. Neither has

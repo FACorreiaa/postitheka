@@ -1,6 +1,9 @@
 import Foundation
 import Observation
+import PostithekaInbox
 import PostithekaKit
+
+enum Screen { case compose, sent, accounts }
 
 /// The signed-in session and what every screen shares: platforms and their
 /// rules, connected accounts, and the posts sent so far.
@@ -37,6 +40,11 @@ final class AppModel {
     let reviewPrompter = ReviewPrompter()
     /// The first run instead of the tabs while there is no account (ONB-001).
     let firstRun = FirstRun()
+    /// The tab on screen.
+    var tab = Screen.compose
+    /// Where the share extension leaves files (IOS-005). Nil in a build not signed for the group.
+    private let inbox = SharedInbox()
+    private var refreshing = false
 
     init() {
         let url = baseURL ?? URL(string: "http://invalid")!
@@ -89,6 +97,7 @@ final class AppModel {
         sentLoaded = true
         brands = []
         composer.brandRecords = []
+        inbox?.clear() // shared by this person, not by whoever signs in next
     }
 
     /// Deletes the person's Postitheka account and everything in it, then signs out. Returns what
@@ -107,7 +116,27 @@ final class AppModel {
         return nil
     }
 
+    /// Attaches what was shared to the app since it was last on screen (IOS-005).
+    func takeShared() async {
+        guard signedIn, let inbox, !inbox.isEmpty else { return }
+        if platforms.isEmpty {
+            guard !refreshing else { return } // whoever is loading them calls this next
+            await refresh()
+        }
+        // Without the platforms' rules a video would go up unconverted, so the files wait.
+        guard signedIn, !platforms.isEmpty else { return }
+        tab = .compose
+        await finishingInBackground {
+            while let file = inbox.takeNext(to: MediaImport.newURL) {
+                let media = await MediaImport.load(shared: file)
+                await composer.attach(file: media.file, contentType: media.contentType, size: media.size, video: media.video)
+            }
+        }
+    }
+
     func refresh() async {
+        refreshing = true
+        defer { refreshing = false }
         let loaded = await run {
             async let platforms = api.platforms()
             async let accounts = api.accounts()

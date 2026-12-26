@@ -6,5 +6,10 @@
 	<array>
 		<string>Default</string>
 	</array>
+	<!-- Files the share extension leaves for the app (IOS-005). -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.fernandocorreia.postitheka</string>
+	</array>
 </dict>
 </plist>

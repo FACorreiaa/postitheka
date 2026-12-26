@@ -93,7 +93,8 @@ postitheka/
     service/                # application behaviour: accounts, uploads, posts, tokens
   migrations/               # goose SQL; never edit one that has been applied
   web/                      # the composer; web/embed.go serves web/dist
-  ios/                      # Postitheka app (views) + PostithekaKit (generated client, model, tests)
+  ios/                      # Postitheka app (views), PostithekaShare (share extension), Shared (colours for both)
+                            # + PostithekaKit (generated client, model, tests)
   brand/                    # logo, icons, mascot; brand/README.md says which file goes where
   design/mascot-motion.json # the 3D mascot's motion (BRD-001); clients hold byte-identical copies
   scripts/                  # brand-guard.sh, size-budget.mjs (+ size-budget.json); run by `task check`
@@ -191,6 +192,11 @@ for its author, and gets no postmark.
   converter sets a bitrate itself and checks the size after.
 - **`AVAssetReader.cancelReading()` from another thread can hang the read for good**; it
   did on the eighth cancel (2026-12-23). Raise a flag and stop between samples, as `Pump` in `VideoConverter.swift` does.
+- **A share extension takes the sharing app's appearance and no accent colour.** `UIUserInterfaceStyle`
+  and the catalog's accent do nothing there: grey text was unreadable on night and icons came out
+  blue. `ShareViewController` sets both itself.
+- **Photos never matches an activation rule that asks for two or more items** (iOS 27.2,
+  2026-12-24), as a minimum count or as a predicate: the extension is just not offered.
 - **Browser uploads need bucket CORS** (`PUT`, `Content-Type`, the app's origin). Locally the
   server sets it on boot; for R2 it is infrastructure. A missing rule fails silently at preflight.
 - **oapi-codegen's chi server has no per-operation security hook.** Auth wraps every spec route,

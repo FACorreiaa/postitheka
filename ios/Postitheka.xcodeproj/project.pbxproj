@@ -10,6 +10,9 @@
 		A10000000000000000000032 /* PostithekaKit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000031 /* PostithekaKit */; };
 		A10000000000000000000063 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000061 /* GoogleSignIn */; };
 		A10000000000000000000064 /* GoogleSignInSwift in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000062 /* GoogleSignInSwift */; };
+		A10000000000000000000081 /* PostithekaInbox in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000080 /* PostithekaInbox */; };
+		A10000000000000000000083 /* PostithekaInbox in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000082 /* PostithekaInbox */; };
+		A10000000000000000000084 /* PostithekaShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000071 /* PostithekaShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -20,7 +23,28 @@
 			remoteGlobalIDString = A10000000000000000000010;
 			remoteInfo = Postitheka;
 		};
+		A10000000000000000000085 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000070;
+			remoteInfo = PostithekaShare;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A10000000000000000000086 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A10000000000000000000084 /* PostithekaShare.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		A10000000000000000000004 /* Postitheka.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Postitheka.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -29,6 +53,8 @@
 		A10000000000000000000007 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 		A10000000000000000000014 /* Beta.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Beta.xcconfig; sourceTree = "<group>"; };
 		A10000000000000000000009 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A10000000000000000000071 /* PostithekaShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PostithekaShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000072 /* ShareInfo.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = ShareInfo.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -42,6 +68,16 @@
 			path = PostithekaUITests;
 			sourceTree = "<group>";
 		};
+		A10000000000000000000073 /* PostithekaShare */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PostithekaShare;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000074 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -50,6 +86,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000032 /* PostithekaKit in Frameworks */,
+				A10000000000000000000081 /* PostithekaInbox in Frameworks */,
 				A10000000000000000000063 /* GoogleSignIn in Frameworks */,
 				A10000000000000000000064 /* GoogleSignInSwift in Frameworks */,
 			);
@@ -62,6 +99,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000075 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000083 /* PostithekaInbox in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -70,6 +115,8 @@
 			children = (
 				A10000000000000000000005 /* Postitheka */,
 				A10000000000000000000042 /* PostithekaUITests */,
+				A10000000000000000000073 /* PostithekaShare */,
+				A10000000000000000000074 /* Shared */,
 				A10000000000000000000008 /* Config */,
 				A10000000000000000000003 /* Products */,
 			);
@@ -80,6 +127,7 @@
 			children = (
 				A10000000000000000000004 /* Postitheka.app */,
 				A10000000000000000000041 /* PostithekaUITests.xctest */,
+				A10000000000000000000071 /* PostithekaShare.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -91,6 +139,7 @@
 				A10000000000000000000007 /* Release.xcconfig */,
 				A10000000000000000000014 /* Beta.xcconfig */,
 				A10000000000000000000009 /* Info.plist */,
+				A10000000000000000000072 /* ShareInfo.plist */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -105,17 +154,21 @@
 				A10000000000000000000011 /* Sources */,
 				A10000000000000000000012 /* Frameworks */,
 				A10000000000000000000013 /* Resources */,
+				A10000000000000000000086 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A10000000000000000000087 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000005 /* Postitheka */,
+				A10000000000000000000074 /* Shared */,
 			);
 			name = Postitheka;
 			packageProductDependencies = (
 				A10000000000000000000031 /* PostithekaKit */,
+				A10000000000000000000080 /* PostithekaInbox */,
 				A10000000000000000000061 /* GoogleSignIn */,
 				A10000000000000000000062 /* GoogleSignInSwift */,
 			);
@@ -144,6 +197,30 @@
 			productReference = A10000000000000000000041 /* PostithekaUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		A10000000000000000000070 /* PostithekaShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000090 /* Build configuration list for PBXNativeTarget "PostithekaShare" */;
+			buildPhases = (
+				A10000000000000000000077 /* Sources */,
+				A10000000000000000000075 /* Frameworks */,
+				A10000000000000000000076 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000073 /* PostithekaShare */,
+				A10000000000000000000074 /* Shared */,
+			);
+			name = PostithekaShare;
+			packageProductDependencies = (
+				A10000000000000000000082 /* PostithekaInbox */,
+			);
+			productName = PostithekaShare;
+			productReference = A10000000000000000000071 /* PostithekaShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -156,6 +233,9 @@
 				TargetAttributes = {
 					A10000000000000000000010 = {
 						CreatedOnToolsVersion = 26.2;
+					};
+					A10000000000000000000070 = {
+						CreatedOnToolsVersion = 27.2;
 					};
 					A10000000000000000000040 = {
 						CreatedOnToolsVersion = 26.2;
@@ -183,6 +263,7 @@
 			targets = (
 				A10000000000000000000010 /* Postitheka */,
 				A10000000000000000000040 /* PostithekaUITests */,
+				A10000000000000000000070 /* PostithekaShare */,
 			);
 		};
 /* End PBXProject section */
@@ -196,6 +277,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A10000000000000000000047 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000076 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -219,6 +307,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000077 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -226,6 +321,11 @@
 			isa = PBXTargetDependency;
 			target = A10000000000000000000010 /* Postitheka */;
 			targetProxy = A10000000000000000000045 /* PBXContainerItemProxy */;
+		};
+		A10000000000000000000087 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000070 /* PostithekaShare */;
+			targetProxy = A10000000000000000000085 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -458,6 +558,87 @@
 			};
 			name = Beta;
 		};
+		A10000000000000000000091 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = PostithekaShare/PostithekaShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 84X9WYBF36;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/ShareInfo.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Postitheka;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.fernandocorreia.postitheka.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A10000000000000000000092 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = PostithekaShare/PostithekaShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 84X9WYBF36;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/ShareInfo.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Postitheka;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.fernandocorreia.postitheka.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		A10000000000000000000093 /* Beta */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = PostithekaShare/PostithekaShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 84X9WYBF36;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/ShareInfo.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Postitheka;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.fernandocorreia.postitheka.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Beta;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -487,6 +668,16 @@
 				A10000000000000000000051 /* Debug */,
 				A10000000000000000000052 /* Release */,
 				A10000000000000000000053 /* Beta */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000090 /* Build configuration list for PBXNativeTarget "PostithekaShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000091 /* Debug */,
+				A10000000000000000000092 /* Release */,
+				A10000000000000000000093 /* Beta */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -525,6 +716,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A10000000000000000000060 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
 			productName = GoogleSignInSwift;
+		};
+		A10000000000000000000080 /* PostithekaInbox */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000030 /* XCLocalSwiftPackageReference "PostithekaKit" */;
+			productName = PostithekaInbox;
+		};
+		A10000000000000000000082 /* PostithekaInbox */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000030 /* XCLocalSwiftPackageReference "PostithekaKit" */;
+			productName = PostithekaInbox;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

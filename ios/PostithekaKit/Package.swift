@@ -10,6 +10,8 @@ let package = Package(
     platforms: [.iOS(.v18), .macOS(.v15)],
     products: [
         .library(name: "PostithekaKit", targets: ["PostithekaKit"]),
+        // Apart from the kit, so the share extension does not load the API client (IOS-005).
+        .library(name: "PostithekaInbox", targets: ["PostithekaInbox"]),
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-openapi-runtime", exact: "1.13.0"),
@@ -29,6 +31,8 @@ let package = Package(
                 .product(name: "OpenAPIURLSession", package: "swift-openapi-urlsession"),
             ]
         ),
+        .target(name: "PostithekaInbox"),
+        .testTarget(name: "PostithekaInboxTests", dependencies: ["PostithekaInbox"]),
         .testTarget(name: "PostithekaKitTests", dependencies: ["PostithekaKit"]),
     ]
 )

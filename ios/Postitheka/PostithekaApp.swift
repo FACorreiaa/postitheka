@@ -43,6 +43,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         if model.baseURL == nil {
@@ -55,7 +56,13 @@ struct RootView: View {
             // On the container, not on the tabs: the first run replaces them, and a task on the
             // tabs would not run for someone who starts there, then run again on the way back.
             SignedInView()
-                .task { await model.refresh() }
+                .task {
+                    await model.refresh()
+                    await model.takeShared()
+                }
+                .onChange(of: phase) { _, now in
+                    if now == .active { Task { await model.takeShared() } }
+                }
         } else {
             SignInView()
         }
@@ -69,6 +76,7 @@ private struct SignedInView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        @Bindable var model = model
         if model.firstRun.isPending {
             // Neutral: no copy that would be wrong for someone who turns out to have accounts.
             ProgressView()
@@ -77,10 +85,10 @@ private struct SignedInView: View {
         } else if model.firstRun.isShown {
             FirstRunView()
         } else {
-            TabView {
-                Tab("Compose", systemImage: "square.and.pencil") { ComposerView() }
-                Tab("Sent", systemImage: "tray.full") { SentView() }
-                Tab("Accounts", systemImage: "person.2") { AccountsView() }
+            TabView(selection: $model.tab) {
+                Tab("Compose", systemImage: "square.and.pencil", value: .compose) { ComposerView() }
+                Tab("Sent", systemImage: "tray.full", value: .sent) { SentView() }
+                Tab("Accounts", systemImage: "person.2", value: .accounts) { AccountsView() }
             }
         }
     }
