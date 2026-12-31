@@ -22,12 +22,13 @@ Postitheka is a **public product**, so strangers connect their own accounts. Tha
 - **X:** the owner buys credits once the app is on TestFlight and ready to test. The publisher is
   built against stubs before then. Set a spending limit, and post without URLs by default.
 - **Facebook and the job timeout:** the changes under Code work are accepted. Facebook was built 2026-11-15 (FB-001), and the job timeout the same day.
-- **Text per platform is a premium feature.** Free users write one text for all platforms, so selecting
-  X caps it at 280 characters. Premium users can write a different text per platform.
+- **One paid plan, no feature tiers** (owner, 2026-12-22; replaces the free and premium split of
+  2026-11-05). Everyone pays from public launch, after a 7-day trial through the store. Text per platform
+  is therefore for every user. Until it is built, selecting X caps the shared text at 280 characters.
 
 **X credits are the owner's money.** Pay-per-use bills the developer account behind the app, so every
-stranger's post to X costs the owner $0.015, or $0.20 with a URL. Public X access needs a gate, which
-and the free and premium tiers are the likely place for it (decision 5).
+stranger's post to X costs the owner $0.015, or $0.20 with a URL. The paid plan is the gate; trial users
+still cost money, so the trial needs its own X limit (decision 5).
 
 ## Still open
 
@@ -35,13 +36,13 @@ and the free and premium tiers are the likely place for it (decision 5).
 | --- | --- | --- | --- |
 | 3 | TikTok after the audit opens: when to apply? | Ship drafts first, then apply (TT-002) | Review wants a working, public app |
 | 4 | Reddit: API or by hand? | **Decided 2026-11-15: by hand** (built, RDT-002) | Approval is doubtful, the API has no media, and subreddit rules decide what survives |
-| 5 | Is X itself premium, and how does a user pay? | Make X premium; choose payment before building tiers | Every X post costs the owner money; no billing exists yet |
+| 5 | What does the plan cost, how does a user pay, and how much X is in the trial? | Cap X posts during the trial; choose payment before building billing | Every X post costs the owner money; no billing exists yet |
 | 6 | Public hostname (deferred 2026-10-22) | Choose one when starting step 2 | OAuth callbacks, TestFlight and scheduled posts need a server that stays up |
 | 7 | LinkedIn: personal profile or Company Page? | Personal profile first | Company Pages need an application for the Community Management API |
 
-**Decision 5.** Decided so far: free users write one text for all platforms, and premium users can
-write a different text per platform. Still open: whether X is premium too, and how a user pays
-(StoreKit on iOS, the web equivalent). Neither tier is in a backlog item yet.
+**Decision 5.** Decided so far: one paid plan with everything in it, X included, and a 7-day trial
+through the store. Still open: the price, how a user pays outside iOS, and how many X posts the trial
+and the plan include. Billing is not in a backlog item yet.
 
 ## What each platform takes
 
@@ -212,7 +213,7 @@ and app purpose.
    from a list, which TikTok's privacy level needs, comes with direct posting (TT-002): a draft
    has no options.
    **TT-001:** built 2026-11-15 against a stub; no draft has reached a real inbox.
-5. **Different text per platform,** premium only, which needs the tiers from decision 5.
+5. **Different text per platform,** for every user; no longer waits for tiers.
 6. **Cost hint on the X stamp,** once what counts as "with URL" is known: show $0.20 before Publish.
 7. **TT-001,** with the draft outcome.
 

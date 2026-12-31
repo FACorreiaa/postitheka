@@ -33,7 +33,7 @@ There is no older marketing plan for this app. Positioning here is built from th
 | **One sentence** | Postitheka lets you write a post once, with text, photos or video, pick where it goes, and see per destination whether it landed. |
 | **Category** | Social media cross-posting and scheduling tool. No App Store category is set: the app has never been submitted |
 | **Operator** | Fernando Correia (GitHub `FACorreiaa`, Apple developer team `84X9WYBF36`, bundle `com.fernandocorreia.postitheka`). Whether this is an individual or a company is not stated anywhere in the repo: no privacy policy or terms exist yet (PRV-001 open) |
-| **Price today** | None, because nobody can use it. No billing code exists. Free and premium tiers are decided in principle; see section 6 |
+| **Price today** | None, because nobody can use it. No billing code exists. One paid plan from public launch is decided; see section 6 |
 
 **Elevator pitch.** Posting the same update to several networks means rewriting it for each one's limits, uploading the same files again, and checking afterwards which ones actually went out. Postitheka takes the post once, checks it against every chosen network before anything is stored, publishes to each one through that network's official API, and shows where each copy landed, with a link. It is built never to post twice.
 
@@ -88,7 +88,7 @@ There is no older marketing plan for this app. Positioning here is built from th
 | **The founder on LinkedIn and Threads** | Posts launch notes on a personal profile | Different limits: 3,000 characters on one, 500 on the other, emoji counted differently | Live counters per stamp that use each network's own counting |
 | **The group organiser** | Runs a Discord server and a WhatsApp group for the same people | WhatsApp has no posting tool at all | The iPhone app hands the post, files included, to WhatsApp, and records whether it was sent |
 
-**Who Postitheka is not for, today.** Anyone who needs X, Instagram, Facebook, TikTok or Reddit. Teams and agencies (shared accounts are deferred). People who want engagement analytics (deferred), editing or deleting posts after publishing (deferred), a different text per network (premium, not built), or AI-written posts (none). LinkedIn Company Pages (not in scope). Android users. Anyone who cannot run a local server, until it is deployed.
+**Who Postitheka is not for, today.** Anyone who needs X, Instagram, Facebook, TikTok or Reddit. Teams and agencies (shared accounts are deferred). People who want engagement analytics (deferred), editing or deleting posts after publishing (deferred), a different text per network (planned, not built), or AI-written posts (none). LinkedIn Company Pages (not in scope). Android users. Anyone who cannot run a local server, until it is deployed.
 
 ---
 
@@ -214,7 +214,7 @@ There is no written voice guide. This is inferred from the UI copy, which is pla
 
 **Secondary call to action, later.** "Join the iPhone beta" once a TestFlight build exists, and a sign-up link once the hostname exists. Do not write either before then.
 
-**Pricing.** Verified: no billing code exists on any platform, and nobody can use the product. Decided on 2026-11-05: free users write one text for all networks; premium users can write a different text per network. Still open: whether X is premium, and how a user pays (StoreKit on iOS, something on the web). **Never mention a price, a tier name, "free" or "premium" in public material** until the owner sets them.
+**Pricing.** Verified: no billing code exists on any platform, and nobody can use the product. Decided on 2026-12-22: one paid plan from public launch, with a 7-day trial through the store and no feature tiers, so everything is included. This replaces the free and premium split of 2026-11-05. Still open: the price, how a user pays outside iOS, and how much X posting the trial includes. **Never mention a price, a tier name, "free" or "premium" in public material** until the owner sets them.
 
 **X costs the owner money per post.** Every stranger's post to X would bill the owner's developer account. This is why the X decision gates any public offer that includes X.
 
@@ -236,7 +236,7 @@ There is no written voice guide. This is inferred from the UI copy, which is pla
 | "Does it post to X / Instagram / TikTok?" | Not yet. Today: Discord, LinkedIn and Threads, plus WhatsApp from the iPhone. Others are in the backlog, each blocked on that network's review or pricing |
 | "Will it post twice if my connection drops?" | No. Publish is idempotent, and a job that cannot tell whether it went out fails and says "check the platform" rather than post again |
 | "What do you do with my accounts?" | You sign in on the network's own page. Credentials are encrypted with AES-256-GCM, never logged, never sent to the apps. Disconnecting keeps your history |
-| "Can I write a different text for each network?" | Not yet. It is decided as a premium feature, not built |
+| "Can I write a different text for each network?" | Not yet. It is planned, not built |
 | "Can I edit or delete a post afterwards?" | No, and a scheduled post cannot be cancelled from the app yet |
 | "Can I retry a failed one?" | Not with a button yet (WEB-001). You write the post again for that destination |
 | "Does it use AI?" | No |
@@ -343,7 +343,7 @@ Source code and documents were read on the working tree at `main` f8b8285, which
 3. **The tagline.** Keep "Publish everywhere" while three networks are built, qualify it, or replace it in marketing?
 4. **Call to action.** Is the community Discord the call to action until there is a sign-up?
 5. **Public hostname** (rollout decision 6).
-6. **Tiers and payment** (decision 5), and whether X is premium.
+6. **Price and payment** (decision 5), and how much X posting the trial includes.
 7. **Which networks to name as "next"**, if any, and with what timing.
 8. **Test accounts.** A private Discord test server for filming, and whether a dedicated LinkedIn or Threads test profile is acceptable (LinkedIn's terms are understood to forbid fake profiles; confirm).
 9. **Founder on camera.** The only source of honest first-person claims.

@@ -75,8 +75,8 @@ These appear in old docs, in brand copy or in the code, but a user cannot use th
 | **"Publish everywhere"** as a literal claim | Three networks and a hand-off, none live | `cmd/server/main.go` |
 | **LinkedIn Company Pages** | Personal profile only | `internal/publisher/linkedin/linkedin.go` |
 | **Discord forum channels that require a tag** | The post fails with Discord's own message. Forum and media channels without that rule work: the thread is named for the post's first line (DSC-001, built, never run against a real forum) | DSC-001 |
-| **Different text per network** | Decided as premium, not built | `docs/platform-rollout.md` |
-| **Free / premium / any price** | No tiers or billing exist | No billing code |
+| **Different text per network** | Planned for every paying user, not built | `docs/platform-rollout.md` |
+| **Any price, plan or trial** | One paid plan is decided; no price or billing exists | No billing code |
 | **Retry a failed post** | No route or button | WEB-001 |
 | **Edit a post, or delete a sent one** | A scheduled post can be cancelled or moved to another time until it starts sending (POST-001, built, not yet in production). Its text and media cannot be changed, and nothing is ever deleted from a network | `PATCH` and `DELETE /v1/posts/{id}` take a time only |
 | **Warning before access expires** | An account is marked "needs reconnecting" only after the platform refuses it once (ACC-001, built, not yet in production). Nothing warns ahead of a LinkedIn token's 60 days | ACC-001 |
