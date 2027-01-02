@@ -42,7 +42,7 @@ same values.
 | --- | --- | --- |
 | Night | `#0B0E14` | The page |
 | Sheet | `#151923` | Cards, fields, a stamp's window |
-| Stamp | `#2A2F3C` | An unchosen stamp's perforated frame |
+| Stamp | `#2A2F3C` | An unchosen stamp's perforated frame. Too faint at 1.44:1; it needs 3:1 on Night and on Sheet (UIX-002) |
 | Cream | `#F3E3CB` | Text, the wordmark |
 | Muted | `#A89D8E` | Secondary text on the web; iOS uses the system's |
 | Gold | `#E0AE6E` | Actions, a chosen stamp; the iOS accent colour |
