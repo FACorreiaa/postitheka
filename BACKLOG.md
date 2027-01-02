@@ -196,6 +196,7 @@ Strangers who have published a post: **0**.
 | IOS-006 | Built, unverified | `POST /v1/targets/{id}/handoff`; `TestAssistedHandoff` (incl. expiry after an hour, `internal/jobs/handoffs.go`); kit `aWhatsAppHandoffOpensAfterPublishingAndIsReported`; UI test `testWhatsAppHandoffClosedWithoutSending` recorded the cancel as failed | WhatsApp is not on the simulator: the share sheet opened and was dismissed, but a real send was never tried. Needs a device |
 | IOS-007 | Done | Release/Beta `API_BASE_URL`, shared scheme, `PrivacyInfo.xcprivacy`, `ios/tools/testflight.sh`; `task ios:check` green. Build 20261116.1046 uploaded by `task ios:testflight` on 2026-11-16 (PR #29); marked done by the owner the same day | |
 | ONB-001 | Built, unverified | `web/src/first-run.ts` (+ `first-run.test.ts`), `FirstRun.tsx`, `Connect.tsx` (shared with Accounts); kit `FirstRun` + `FirstRunTests`, `FirstRunView`, `ConnectDestinations`; UI test `FirstRunTests` (local server, user with no accounts); web looked at in headless Chrome at 1280 and 390 px against a local server | Live 2026-12-22 (image `0cf61dc`). Never with a real connect: OAuth leaves for the platform and Discord needs a real webhook, so "gone once an account exists" is checked by unit tests and a seeded account row. Visual verdict is the owner's. Entry size budget raised 1 KiB |
+| UIX-001 to UIX-020 | Open | Found by the UI/UX audit of 2027-01-02, below | Signed-in web pages and the whole iOS app were read in code, not seen |
 
 **Known gaps no item owns yet:** deleting a user removes their media rows by cascade but leaves the objects in the bucket. No route deletes a user yet; whichever item adds one must delete the objects too.
 
@@ -899,6 +900,208 @@ Aaru's BRD-011.
   drivers' tests pass in CI.
 - The owner's go/no-go is recorded here with lazy JS KB, model KB, time to first 3D frame and
   frame rate, from a device.
+
+---
+
+# UI/UX audit (2027-01-02)
+
+Measured against the UI rules in this repo's agent files (`c807990` on `main`). Code was read and public pages and stored screenshots were looked at; nothing was run on a phone. Order: what blocks use or access first, then what people see, then tokens. The rules won over `CLAUDE.md` and `brand/README.md` where they disagreed, so the code is behind those two until the item is done. The swipe-button item (UIX-014) is computed, not seen: if it is confirmed, it blocks reading and moves to the top.
+
+| Rule | Web | iPhone |
+| --- | --- | --- |
+| Tokens only | partly | partly |
+| No starter-kit look | partly | pass |
+| Stop boxing everything | pass | pass |
+| Cut badge and icon noise | pass | pass |
+| Typography discipline | **no** | partly |
+| Tight, specific copy | pass | pass |
+| No gratuitous gamification | pass | pass |
+| Contrast | **no** | partly |
+| Customize primitives | partly | – |
+| Layout and responsive range | **no** | – |
+| Full state coverage | **no** | – |
+| Semantics and accessibility | partly | – |
+| Task-first navigation | pass | – |
+| Native navigation | – | pass |
+| Platform fidelity | – | pass |
+| Safe areas and gestures | – | pass |
+| Ergonomics and targets | – | **no** |
+| Dynamic Type | – | pass |
+| Glass restraint | – | pass |
+| True dark mode | – | pass |
+| Offline states | – | **no** |
+| Single framework era | – | pass |
+
+**Not verified visually:**
+
+- Web: Everything behind the sign-in: composer, stamps, Sent, the Accounts and Settings dialogs, the first run
+- Web: The sign-in page at c807990 itself: the live site was measured, and its commit is not known
+- Web: 200% zoom beyond the 640px equivalent; keyboard tab order and focus rings in a browser
+- Web: Long account names, 500 posts, and the error and offline states (read from code only)
+- Web: The Apple sign-in button (the live page showed Google's only)
+- iPhone: Every screen: no simulator was run and the repo has no screenshot goldens
+- iPhone: Dynamic Type at the largest sizes, VoiceOver order and the swipe-only actions (Disconnect, Reconnect, Brand, Revoke, Cancel, Reschedule)
+- iPhone: Hit-region sizes, which are estimated from the code
+- iPhone: The keyboard over the composer and the sign-in form
+- iPhone: The share extension and the 3D mascot on Debug and Beta builds
+- iPhone: Section header casing on iOS 18 against iOS 26
+
+### UIX-001 · Keep the sign-in wordmark inside a 320px screen · S
+
+**Web.** At 320px wide the sign-in page scrolls sideways (scrollWidth 333 against 320) and the wordmark is cut off after "Postithek". The logo is sized by height alone, so it cannot shrink: its 5638 by 1560 artwork at 5rem high is 307px wide in a 272px column. Measured on the live site; the arithmetic is from main. Rule: Layout and responsive range. Severity: blocks use or access.
+
+**Evidence:** `web/src/styles.css:275`, `web/src/styles.css:97`, `web/src/App.tsx:23`.
+
+**Done when:** At 320px the sign-in page has document.documentElement.scrollWidth equal to 320 and the whole wordmark shows.
+
+### UIX-002 · Raise field and chip borders to 3:1 against what is behind them · S
+
+**Web.** Inputs, the post sheet, brand chips and the unchosen stamp frame are outlined with --rule or --stamp, which measure 1.43:1 and 1.44:1 on the page and 1.30:1 inside the dialogs, where the field has the dialog's own fill. Text passes (lowest 6.59:1); the control edges do not. Rule: Contrast. Severity: blocks use or access.
+
+**Evidence:** `web/src/styles.css:13`, `web/src/styles.css:180`, `web/src/styles.css:448`, `web/src/styles.css:618`, `web/src/styles.css:10`.
+
+**Done when:** Every input, textarea, chip and unchosen stamp has an edge of at least 3:1 against both --paper and --sheet; dividers may stay as they are.
+
+### UIX-003 · Show an error and a retry when the first load fails · M
+
+**Web.** If the connection drops while the workspace loads, the request throws, nothing catches it, and the page stays on "Loading…" with the composer hidden. Sent ignores every failed answer, so it also stays on "Loading…". Rule: Full state coverage. Severity: blocks use or access.
+
+**Evidence:** `web/src/App.tsx:159`, `web/src/App.tsx:199`, `web/src/App.tsx:170`, `web/src/Sent.tsx:39`, `web/src/first-run.ts:28`.
+
+**Done when:** With the network off at load, the workspace and Sent each show a message and a button that loads again; neither stays on "Loading…".
+
+### UIX-004 · Let people retry a failed first load, and stop showing empty states for it · M
+
+**iPhone.** Accounts and platforms load at launch, and after that only when an account is connected or a share is waiting. If the launch load fails, Compose says "Nothing connected yet", Accounts shows only red text with no retry, and Sent shows "Nothing sent yet" under the error. Pulling Sent reloads posts only, and on success clears the error while accounts stay empty until the app is restarted. Nothing is cached and there is no offline indicator. Rule: Offline states. Severity: blocks use or access.
+
+**Evidence:** `ios/Postitheka/PostithekaApp.swift:60`, `ios/Postitheka/SentView.swift:82`, `ios/Postitheka/ComposerView.swift:63`, `ios/Postitheka/AppModel.swift:30`, `ios/Postitheka/AccountsView.swift:25`.
+
+**Done when:** With the network off at launch, each tab says the phone is offline and has a Retry button that reloads accounts, platforms and posts; no tab shows an empty state for data that never loaded; the last loaded posts and accounts still show.
+
+### UIX-005 · Guard Sign in, Disconnect, Revoke and the Sent actions against repeat presses and dropped requests · M
+
+**Web.** The token sign-in form has no busy state, so it can be sent twice and says nothing if the request throws. Disconnect and Revoke act on one press with no busy state. Reschedule, Cancel post and Send again set busy before a request that can throw, which leaves their buttons disabled for good. Rule: Full state coverage. Severity: visible.
+
+**Evidence:** `web/src/App.tsx:79`, `web/src/App.tsx:109`, `web/src/Accounts.tsx:104`, `web/src/Settings.tsx:216`, `web/src/Sent.tsx:126`.
+
+**Done when:** Each of these buttons is disabled while its request runs, is enabled again after a thrown request, and shows a message when the request fails.
+
+### UIX-006 · Let people reach posts older than the newest 30 · M
+
+**Web.** Sent asks for 30 posts and the API has no way to ask for the next ones, so older posts cannot be seen. The iOS app stops at 20 the same way. Rule: Full state coverage. Severity: visible.
+
+**Evidence:** `web/src/App.tsx:169`, `api/openapi.yaml:243`, `ios/PostithekaKit/Sources/PostithekaKit/API.swift:231`.
+
+**Done when:** With more posts than one page, Sent on the web and on iOS offers older posts, and the list stays usable at 500 posts.
+
+### UIX-007 · Remove the all-caps label above "Connect Muse" in Settings · S
+
+**Web.** "Connections and API access" is set small, muted, uppercase and letter-spaced above the next heading: an eyebrow label. Rule: Typography discipline. Severity: visible.
+
+**Evidence:** `web/src/Settings.css:40`, `web/src/Settings.tsx:124`. 1 matches: `git grep -nP 'text-transform: uppercase' -- web/src`.
+
+**Done when:** No text-transform: uppercase is left in web/src, and the Settings dialog reads as sentence-case headings.
+
+### UIX-008 · Remove the white block behind the Google sign-in button · S
+
+**Web.** On the live sign-in page the Google button sits in a white rectangle wider and taller than the button, on the night page, at 320px and at 1280px. The likely cause is Google's frame inside a page that declares a dark colour scheme. Measured on the live site, which may not be at this commit; the CSS on main is the same. Rule: Customize primitives. Severity: visible.
+
+**Evidence:** `web/src/ProviderSignIn.tsx:142`, `web/src/styles.css:31`.
+
+**Done when:** On the sign-in page nothing white shows outside the Google button's own outline, at 320px and at 1280px.
+
+### UIX-009 · Make the Privacy and Terms links and the assistant disclosure at least 24px tall · S
+
+**Web.** On the sign-in page the two legal links and the "Use Postitheka from your AI assistant" summary measure 20px high, under the 24px minimum. They stand alone, not inside a sentence. Measured on the live site, which may not be at this commit; the CSS on main is the same. Rule: Semantics and accessibility. Severity: visible.
+
+**Evidence:** `web/src/App.tsx:116`, `web/src/App.tsx:348`, `web/src/styles.css:1158`.
+
+**Done when:** Each of the three measures at least 24 by 24 CSS px with getBoundingClientRect.
+
+### UIX-010 · Wrap long account names in stamps, the accounts list and Sent · S
+
+**Web.** An account name with no spaces is never broken: the stamp grows past its 13rem column and the page can scroll sideways on a phone. The accounts list and the failure reason in Sent have the same gap; only the post excerpt wraps anywhere. Read from the CSS, not seen in a browser. Rule: Full state coverage. Severity: visible.
+
+**Evidence:** `web/src/styles.css:636`, `web/src/styles.css:679`, `web/src/Composer.tsx:420`, `web/src/styles.css:1022`.
+
+**Done when:** A 60-character account name with no spaces leaves scrollWidth equal to the viewport at 320px in the composer, the Accounts dialog and Sent.
+
+### UIX-011 · Move Publish out of the top-right corner · M
+
+**iPhone.** Publish, the screen's primary action, is a toolbar button at the top right, the corner the rule names as out of reach. The lower half of the screen has no way to send. Rule: Ergonomics and targets. Severity: visible.
+
+**Evidence:** `ios/Postitheka/ComposerView.swift:118`, `ios/Postitheka/ComposerView.swift:119`.
+
+**Done when:** Publish can be pressed from the lower thumb zone of the composer, with the keyboard up and down.
+
+### UIX-012 · Give the remove-attachment button and the small links a 44pt hit region · S
+
+**iPhone.** The x on an attachment is a plain symbol with 4pt of padding, about 30pt across, and it sits on the corner of a 72pt thumbnail. The "Open" link in Sent and the Privacy and Terms links are caption and footnote text; whether their row widens what can be tapped was not seen. Sizes are read from the code, not measured. Rule: Ergonomics and targets. Severity: visible.
+
+**Evidence:** `ios/Postitheka/ComposerView.swift:278`, `ios/Postitheka/ComposerView.swift:274`, `ios/Postitheka/SentView.swift:194`, `ios/Postitheka/SignInView.swift:83`.
+
+**Done when:** Each of these controls has a frame or contentShape of at least 44 by 44 pt, and an accessibility audit in a UI test reports no hit-region issue on the three screens.
+
+### UIX-013 · Write the Sent buttons in sentence case · S
+
+**iPhone.** "Cancel Post", "Keep Post" and "Keep Time" are title case; every other button in the app, and the same actions on the web, are sentence case. Rule: Typography discipline. Severity: visible.
+
+**Evidence:** `ios/Postitheka/SentView.swift:65`, `ios/Postitheka/SentView.swift:68`, `ios/Postitheka/SentView.swift:123`. 3 matches: `git grep -nP 'Button\("[A-Z][a-z]+ [A-Z][a-z]+"' -- ios/Postitheka`.
+
+**Done when:** The count command prints nothing.
+
+### UIX-014 · Check the swipe buttons tinted Glow and gold for label contrast · S
+
+**iPhone.** Reschedule and Reconnect are swipe buttons tinted Glow, and Brand is tinted with the gold accent. If the system draws their labels in white, as it does by default, that is 1.48:1 on Glow and 2.01:1 on gold. Computed from the palette, not seen on a device; if it is confirmed, treat it as a P1. Rule: Contrast. Severity: visible.
+
+**Evidence:** `ios/Postitheka/SentView.swift:36`, `ios/Postitheka/AccountsView.swift:63`, `ios/Postitheka/AccountsView.swift:70`.
+
+**Done when:** A screenshot of each swipe row shows its label at 4.5:1 or better against the button's fill.
+
+### UIX-015 · Give the dialog's Done buttons a name that matches what they show · S
+
+**Web.** Both dialogs show a button that reads "Done" and name it "Close" for assistive technology, so someone who says "click Done" to voice control gets nothing. Rule: Semantics and accessibility. Severity: tokens and consistency.
+
+**Evidence:** `web/src/Accounts.tsx:59`, `web/src/Settings.tsx:96`. 2 matches: `git grep -nP 'aria-label="Close"' -- web/src`.
+
+**Done when:** Neither button has an aria-label that leaves out its visible text.
+
+### UIX-016 · Replace colour literals and unnamed font weights in styles.css with tokens · S
+
+**Web.** Seven rgb() and rgba() values repeat token colours by number, one of them as the fallback of --line, a token nothing defines. Weights 500, 650, 700 and 750 are used beside 400 and 600 with no names. Rule: Tokens only. Severity: tokens and consistency.
+
+**Evidence:** `web/src/styles.css:255`, `web/src/styles.css:986`, `web/src/styles.css:354`, `web/src/styles.css:680`, `web/src/styles.css:966`. 7 matches: `git grep -nP 'rgba?\(' -- web/src/styles.css`.
+
+**Done when:** git grep -nP 'rgba?\(' -- web/src/styles.css prints nothing outside :root, --line is defined or gone, and each font weight is a named token.
+
+### UIX-017 · Define separate radii for surfaces, controls and thumbnails · S
+
+**Web.** One --radius of 8px is used for buttons, inputs, thumbnails, the first-run sheet and both dialogs; only the pills differ. Rule: No starter-kit look. Severity: tokens and consistency.
+
+**Evidence:** `web/src/styles.css:30`, `web/src/styles.css:136`, `web/src/styles.css:980`. 13 matches: `git grep -nP 'border-radius: var\(--radius\)' -- web/src`.
+
+**Done when:** :root names a surface radius and an interactive radius, and dialogs and buttons no longer share one value.
+
+### UIX-018 · Add the Cancel colour to the palette and use it for errors · S
+
+**iPhone.** The brand palette defines Cancel for "Not sent" and errors, but the iOS catalog has no such colour: errors use the system's .red, which is a different red from the web's. The remove button uses literal white and black, corner radii and paddings are bare numbers, and the Reschedule sheet's form has neither the night backdrop nor the sheet rows the other forms ask for. Rule: Tokens only. Severity: tokens and consistency.
+
+**Evidence:** `brand/README.md:52`, `ios/Postitheka/SentView.swift:235`, `ios/Postitheka/ConnectView.swift:110`, `ios/Postitheka/ComposerView.swift:275`, `ios/Postitheka/SentView.swift:114`. 23 matches: `git grep -nP '\.red\b' -- ios/Postitheka ios/PostithekaShare`.
+
+**Done when:** Palette.xcassets has a Cancel colour with the README's value, Brand names it, the count command prints nothing, and the Reschedule sheet uses brandBackdrop and brandRow.
+
+### UIX-019 · Make CI enforce the UI rules · M
+
+**Web.** Lint and unit tests run in CI, but nothing opens a page in a browser. Rule: self-check. Severity: tokens and consistency.
+
+**Done when:** CI opens the sign-in page and, against a stub API, the composer, Sent and Settings in a browser at 320 px and 1280 px. Each page is no wider than the screen and axe reports no failure. oxlint runs its `jsx-a11y` rules, and a check refuses colour literals outside `:root`.
+
+### UIX-020 · Make CI enforce the UI rules · M
+
+**iPhone.** No test catches small targets, low contrast or clipped text yet. Rule: self-check. Severity: tokens and consistency.
+
+**Done when:** a UI test calls `performAccessibilityAudit(for: [.hitRegion, .contrast, .dynamicType])` on the root screen of every tab and passes in CI. Each exception names the element and the reason.
+
 
 ---
 
